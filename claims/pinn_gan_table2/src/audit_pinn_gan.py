@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import shutil
 import subprocess
 import sys
 import time
@@ -15,6 +16,7 @@ import numpy as np
 import torch
 import torch.nn as nn
 
+from checkpoint_runner import run_checkpointed_training
 from pde_reference import (
     ANALYTICAL_PDES,
     TABLE2_PUBLISHED,
@@ -294,22 +296,18 @@ def _write_json_atomic(path: Path, payload: dict[str, Any]) -> None:
         tmp.unlink(missing_ok=True)
 
 
-def _run_fit(args: argparse.Namespace) -> int:
-    root = _upstream_root()
-    rev = _verify_upstream_checkout(root)
-    if str(root) not in sys.path:
-        sys.path.insert(0, str(root))
-
-    import denn.experiments as upstream_exp
-    from denn.algos_NTK import train_GAN_2D as train_ntk
-    from denn.config.config import get_config
-
-    pkey = f"{args.problem}_ntk_{args.method}"
-    params = get_config(pkey)
+def _configure_training_params(
+    params: dict[str, Any],
+    *,
+    rollback: str,
+    ablation_mode: str,
+    seed: int,
+    niters: int | None,
+    out_dir: Path,
+) -> dict[str, Any]:
     train_cfg = params["training"]
-
-    if args.rollback == "norb":
-        if args.ablation_mode == "matched_20_20_norb":
+    if rollback == "norb":
+        if ablation_mode == "matched_20_20_norb":
             train_cfg.update(
                 {
                     "G_iters": 20,
@@ -330,33 +328,104 @@ def _run_fit(args: argparse.Namespace) -> int:
                 }
             )
 
-    if args.niters is not None:
-        train_cfg["niters"] = int(args.niters)
+    if niters is not None:
+        train_cfg["niters"] = int(niters)
 
-    out_dir = Path(args.output_dir).resolve()
-    out_dir.mkdir(parents=True, exist_ok=True)
-
-    train_cfg["modelseed"] = int(args.seed)
-    train_cfg["seed"] = int(args.seed)
+    train_cfg["modelseed"] = int(seed)
+    train_cfg["seed"] = int(seed)
     train_cfg["plot"] = False
     train_cfg["save"] = True
     train_cfg["log"] = False
     train_cfg["save_for_animation"] = False
-    train_cfg["dirname"] = str(out_dir)
+    train_cfg["dirname"] = str(out_dir.resolve())
+    return train_cfg
+
+
+def _run_fit(args: argparse.Namespace) -> int:
+    root = _upstream_root()
+    rev = _verify_upstream_checkout(root)
+    if str(root) not in sys.path:
+        sys.path.insert(0, str(root))
+
+    import denn.experiments as upstream_exp
+    from denn.algos_NTK import compute_gamma, compute_rKr_gamma
+    from denn.algos_NTK import train_GAN_2D as train_ntk
+    from denn.config.config import get_config, write_config
+    from denn.utils import calc_gradient_penalty, save_training_arrays
+
+    pkey = f"{args.problem}_ntk_{args.method}"
+    params = get_config(pkey)
+    out_dir = Path(args.output_dir).resolve()
+    out_dir.mkdir(parents=True, exist_ok=True)
+    train_cfg = _configure_training_params(
+        params,
+        rollback=args.rollback,
+        ablation_mode=args.ablation_mode,
+        seed=int(args.seed),
+        niters=args.niters,
+        out_dir=out_dir,
+    )
 
     resolved_device = upstream_exp.resolve_device(args.device)
     if resolved_device.type == "cuda":
         torch.cuda.reset_peak_memory_stats(resolved_device)
 
+    def _ckpt_train_fn(G: nn.Module, D: nn.Module, problem: Any, **kwargs: Any) -> dict[str, Any]:
+        allowed = (
+            "method", "niters", "g_lr", "g_betas", "d_lr", "d_betas",
+            "lr_schedule", "gamma", "step_size", "noise", "G_iters", "D_iters",
+            "omega", "search_G_steps", "search_D_steps", "tol_G", "tol_D",
+            "wgan", "gan", "lsgan", "gp", "train_mse", "hard", "ntk", "energy",
+            "dirname", "config",
+        )
+        filtered = {k: kwargs[k] for k in allowed if k in kwargs and k != "method"}
+        return run_checkpointed_training(
+            G,
+            D,
+            problem,
+            g_rollback_rule=args.g_rollback_rule,
+            checkpoint_every=args.checkpoint_every,
+            max_chunk_seconds=args.max_chunk_seconds,
+            resume=args.resume,
+            stop_after_epoch=args.stop_after_epoch,
+            compute_gamma_fn=compute_gamma,
+            compute_rKr_gamma_fn=compute_rKr_gamma,
+            calc_gp_fn=calc_gradient_penalty,
+            save_arrays_fn=save_training_arrays,
+            write_config_fn=write_config,
+            **filtered,
+        )
+
+    selected_train_fn = train_ntk if args.use_upstream_trainer else _ckpt_train_fn
+
     t0 = time.perf_counter()
     try:
         res = upstream_exp.gan_experiment(
-            pkey, params, device=str(resolved_device), train_fn=train_ntk
+            pkey, params, device=str(resolved_device), train_fn=selected_train_fn
         )
-        elapsed_s = time.perf_counter() - t0
+        wall_elapsed_s = time.perf_counter() - t0
         problem_obj = upstream_exp.get_problem(pkey, params)
     finally:
         torch.set_default_device("cpu")
+
+    if res.get("status") == "partial":
+        _emit(
+            "fit_chunk_paused",
+            problem=args.problem,
+            method=args.method,
+            rollback=args.rollback,
+            ablation_mode=args.ablation_mode,
+            seed=int(args.seed),
+            completed_epochs=int(res["completed_epochs"]),
+            target_epochs=int(res["target_epochs"]),
+            chunk_elapsed_s=round(float(res["chunk_elapsed_s"]), 4),
+            cumulative_elapsed_s=round(float(res["cumulative_elapsed_s"]), 4),
+            checkpoint_path=str(res["checkpoint_path"]),
+        )
+        return 0
+
+    cumulative_elapsed_s = float(res.get("cumulative_elapsed_s", wall_elapsed_s))
+    chunk_elapsed_s = float(res.get("chunk_elapsed_s", wall_elapsed_s))
 
     gen = res["model"].to(resolved_device)
     eval_metrics = _evaluate_independent(gen, problem_obj, args.problem, resolved_device)
@@ -374,6 +443,8 @@ def _run_fit(args: argparse.Namespace) -> int:
         "method": args.method,
         "rollback": args.rollback,
         "ablation_mode": args.ablation_mode,
+        "g_rollback_rule": args.g_rollback_rule,
+        "used_upstream_trainer": bool(args.use_upstream_trainer),
         "seed": int(args.seed),
         "niters": int(train_cfg["niters"]),
         "effective_training": {
@@ -388,7 +459,8 @@ def _run_fit(args: argparse.Namespace) -> int:
             "noise": bool(train_cfg.get("noise", False)),
         },
         "device": str(resolved_device),
-        "elapsed_s": float(elapsed_s),
+        "elapsed_s": cumulative_elapsed_s,
+        "chunk_elapsed_s": chunk_elapsed_s,
         "peak_host_rss_bytes": _peak_host_rss_bytes(),
         "peak_cuda_allocated_bytes": (
             int(torch.cuda.max_memory_allocated(resolved_device))
@@ -414,9 +486,11 @@ def _run_fit(args: argparse.Namespace) -> int:
         method=args.method,
         rollback=args.rollback,
         ablation_mode=args.ablation_mode,
+        g_rollback_rule=args.g_rollback_rule,
         seed=int(args.seed),
         niters=int(train_cfg["niters"]),
-        elapsed_s=round(elapsed_s, 4),
+        elapsed_s=round(cumulative_elapsed_s, 4),
+        chunk_elapsed_s=round(chunk_elapsed_s, 4),
         val_solution_mse=eval_metrics["val_solution_mse"],
         val_residual_mse=eval_metrics["val_residual_mse"],
         best_G_step_ge_2=trace_summary["best_G_step"].get("ge_2", 0),
@@ -425,11 +499,72 @@ def _run_fit(args: argparse.Namespace) -> int:
     return 0
 
 
+def _run_verify_resume_parity(args: argparse.Namespace) -> int:
+    """Compare unmodified upstream trainer (4 epochs) vs 2+2 chunked resume on CPU."""
+    base_dir = Path(args.output_dir).resolve() / "verify_resume_parity"
+    if base_dir.exists():
+        shutil.rmtree(base_dir)
+    up_dir = base_dir / "upstream_4ep"
+    ckpt_dir = base_dir / "resumed_2plus2"
+
+    common = {
+        "problem": "lap1",
+        "method": "gan",
+        "rollback": "rb",
+        "seed": 0,
+        "niters": 4,
+        "device": "cpu",
+        "ablation_mode": "upstream",
+        "g_rollback_rule": "upstream",
+        "checkpoint_every": 2,
+        "max_chunk_seconds": None,
+    }
+
+    rc = _run_fit(argparse.Namespace(**common, output_dir=str(up_dir), resume=False, stop_after_epoch=None, use_upstream_trainer=True))
+    assert rc == 0
+    rc = _run_fit(argparse.Namespace(**common, output_dir=str(ckpt_dir), resume=False, stop_after_epoch=2, use_upstream_trainer=False))
+    assert rc == 0
+    assert (ckpt_dir / "last.ckpt").is_file() and not (ckpt_dir / "audit.json").is_file()
+
+    rc = _run_fit(argparse.Namespace(**common, output_dir=str(ckpt_dir), resume=True, stop_after_epoch=None, use_upstream_trainer=False))
+    assert rc == 0
+    assert (ckpt_dir / "audit.json").is_file()
+
+    up_ckpt = torch.load(up_dir / "generator_final.pt", map_location="cpu")["generator_state_dict"]
+    res_ckpt = torch.load(ckpt_dir / "generator_final.pt", map_location="cpu")["generator_state_dict"]
+    max_param_delta = max(
+        float(torch.max(torch.abs(up_ckpt[k].cpu() - res_ckpt[k].cpu())).item())
+        for k in up_ckpt
+    )
+
+    up_val = np.load(up_dir / "val_mse.npy")
+    res_val = np.load(ckpt_dir / "val_mse.npy")
+    max_val_delta = float(np.max(np.abs(up_val - res_val)))
+
+    up_steps = np.load(up_dir / "best_G_step.npy")
+    res_steps = np.load(ckpt_dir / "best_G_step.npy")
+    steps_match = bool(np.array_equal(up_steps, res_steps))
+
+    passed = max_param_delta < 1e-12 and max_val_delta < 1e-12 and steps_match
+    _emit(
+        "resume_parity_complete",
+        passed=passed,
+        max_abs_param_delta=max_param_delta,
+        max_abs_val_mse_delta=max_val_delta,
+        best_G_steps_match=steps_match,
+    )
+    if not passed:
+        raise AssertionError(
+            f"Resume parity check failed: param_delta={max_param_delta}, val_delta={max_val_delta}, steps_match={steps_match}"
+        )
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="PINN-GAN + NTK Rollback audit harness.")
     parser.add_argument(
         "--mode",
-        choices=("self_check", "audit_upstream_curves", "fit"),
+        choices=("self_check", "audit_upstream_curves", "fit", "verify_resume_parity"),
         default="self_check",
     )
     parser.add_argument("--problem", choices=ALL_PROBLEMS, default="lap1")
@@ -444,6 +579,13 @@ def build_parser() -> argparse.ArgumentParser:
         choices=("upstream", "matched_20_20_norb"),
         default="upstream",
     )
+    parser.add_argument("--g-rollback-rule", choices=("upstream", "strict"), default="upstream")
+    parser.add_argument("--checkpoint-every", type=int, default=250)
+    parser.add_argument("--max-chunk-seconds", type=float, default=None)
+    parser.add_argument("--resume", dest="resume", action="store_true", default=True)
+    parser.add_argument("--no-resume", dest="resume", action="store_false")
+    parser.add_argument("--stop-after-epoch", type=int, default=None)
+    parser.add_argument("--use-upstream-trainer", action="store_true", default=False)
     return parser
 
 
@@ -453,6 +595,8 @@ def main() -> int:
         return _run_self_check()
     if args.mode == "audit_upstream_curves":
         return _run_audit_upstream_curves()
+    if args.mode == "verify_resume_parity":
+        return _run_verify_resume_parity(args)
     return _run_fit(args)
 
 

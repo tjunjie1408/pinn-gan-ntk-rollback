@@ -17,6 +17,7 @@ if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
 from audit_pinn_gan import _run_self_check  # noqa: E402
+from checkpoint_runner import run_checkpointed_training  # noqa: E402
 from pde_reference import (  # noqa: E402
     ANALYTICAL_PDES,
     TABLE2_PUBLISHED,
@@ -131,3 +132,168 @@ def test_static_gates_on_claim_scripts() -> None:
         assert "../" not in text, f"Forbidden '../' in {script}"
         for pat in forbidden:
             assert not re.search(pat, text), f"Forbidden network pattern {pat} in {script}"
+
+
+class _SyntheticPoissonProblem:
+    """Minimal self-contained problem matching upstreamProblem API for offline tests."""
+
+    def __init__(self, n: int = 5) -> None:
+        xs = torch.linspace(0.1, 0.9, n, requires_grad=True)
+        ys = torch.linspace(0.1, 0.9, n, requires_grad=True)
+        gx, gy = torch.meshgrid(xs, ys, indexing="ij")
+        self.gx, self.gy = gx.reshape(-1, 1), gy.reshape(-1, 1)
+        self.spec = ANALYTICAL_PDES["pos"]
+
+    def get_grid(self) -> tuple[torch.Tensor, torch.Tensor]:
+        return self.gx, self.gy
+
+    def get_grid_sample(
+        self, _g: torch.Tensor, _r: torch.Tensor, _rd: torch.Tensor
+    ) -> tuple[torch.Tensor, torch.Tensor]:
+        return (
+            self.gx + 0.01 * torch.randn_like(self.gx),
+            self.gy + 0.01 * torch.randn_like(self.gy),
+        )
+
+    def get_solution(self, x: torch.Tensor, y: torch.Tensor) -> torch.Tensor:
+        return self.spec.exact_solution(x, y)
+
+    def adjust(self, u: torch.Tensor, x: torch.Tensor, y: torch.Tensor) -> dict[str, torch.Tensor]:
+        return {"pred": self.spec.hard_adjust(u, x, y)}
+
+    def get_equation(self, u: torch.Tensor, x: torch.Tensor, y: torch.Tensor) -> torch.Tensor:
+        return self.spec.pde_residual(self.spec.hard_adjust(u, x, y), x, y)
+
+
+def _make_tiny_pair(seed: int) -> tuple[nn.Module, nn.Module]:
+    torch.manual_seed(seed)
+    gen = nn.Sequential(nn.Linear(2, 8), nn.Tanh(), nn.Linear(8, 1))
+    disc = nn.Sequential(nn.Linear(1, 6), nn.Tanh(), nn.Linear(6, 1), nn.Sigmoid())
+    return gen, disc
+
+
+def test_checkpoint_runner_exact_resume_parity_and_strict_rule(tmp_path: Path) -> None:
+    import numpy as np
+
+    prob_full = _SyntheticPoissonProblem()
+    g_full, d_full = _make_tiny_pair(7)
+    torch.manual_seed(7)
+    np.random.seed(7)
+    res_full = run_checkpointed_training(
+        g_full,
+        d_full,
+        prob_full,
+        niters=6,
+        g_lr=1e-3,
+        g_betas=(0.9, 0.999),
+        d_lr=1e-3,
+        d_betas=(0.9, 0.999),
+        gamma=0.95,
+        step_size=2,
+        noise=True,
+        G_iters=4,
+        D_iters=4,
+        wgan=False,
+        gan=True,
+        lsgan=False,
+        g_rollback_rule="upstream",
+        dirname=tmp_path / "full",
+        checkpoint_every=3,
+        resume=False,
+    )
+    assert res_full["status"] == "complete"
+
+    prob_part = _SyntheticPoissonProblem()
+    g_part, d_part = _make_tiny_pair(7)
+    torch.manual_seed(7)
+    np.random.seed(7)
+    res_chunk1 = run_checkpointed_training(
+        g_part,
+        d_part,
+        prob_part,
+        niters=6,
+        g_lr=1e-3,
+        g_betas=(0.9, 0.999),
+        d_lr=1e-3,
+        d_betas=(0.9, 0.999),
+        gamma=0.95,
+        step_size=2,
+        noise=True,
+        G_iters=4,
+        D_iters=4,
+        wgan=False,
+        gan=True,
+        lsgan=False,
+        g_rollback_rule="upstream",
+        dirname=tmp_path / "resumed",
+        checkpoint_every=3,
+        resume=False,
+        stop_after_epoch=3,
+    )
+    assert res_chunk1["status"] == "partial"
+    assert res_chunk1["completed_epochs"] == 3
+
+    prob_res = _SyntheticPoissonProblem()
+    g_res, d_res = _make_tiny_pair(999)
+    res_chunk2 = run_checkpointed_training(
+        g_res,
+        d_res,
+        prob_res,
+        niters=6,
+        g_lr=1e-3,
+        g_betas=(0.9, 0.999),
+        d_lr=1e-3,
+        d_betas=(0.9, 0.999),
+        gamma=0.95,
+        step_size=2,
+        noise=True,
+        G_iters=4,
+        D_iters=4,
+        wgan=False,
+        gan=True,
+        lsgan=False,
+        g_rollback_rule="upstream",
+        dirname=tmp_path / "resumed",
+        checkpoint_every=3,
+        resume=True,
+    )
+    assert res_chunk2["status"] == "complete"
+
+    for k, v in g_full.state_dict().items():
+        assert torch.max(torch.abs(v - g_res.state_dict()[k])).item() == 0.0
+    for k, v in d_full.state_dict().items():
+        assert torch.max(torch.abs(v - d_res.state_dict()[k])).item() == 0.0
+    assert res_full["mses"]["val"] == res_chunk2["mses"]["val"]
+    assert res_full["losses"]["best_G_step"] == res_chunk2["losses"]["best_G_step"]
+    assert res_full["losses"]["best_D_step"] == res_chunk2["losses"]["best_D_step"]
+    assert res_full["losses"]["rKr_gamma"] == res_chunk2["losses"]["rKr_gamma"]
+
+    # Also verify strict rule runs cleanly and restores even at epoch best_G_step <= 1.
+    prob_strict = _SyntheticPoissonProblem()
+    g_strict, d_strict = _make_tiny_pair(7)
+    torch.manual_seed(7)
+    np.random.seed(7)
+    res_strict = run_checkpointed_training(
+        g_strict,
+        d_strict,
+        prob_strict,
+        niters=3,
+        g_lr=5e-2,
+        g_betas=(0.9, 0.999),
+        d_lr=1e-3,
+        d_betas=(0.9, 0.999),
+        gamma=0.95,
+        step_size=2,
+        noise=True,
+        G_iters=4,
+        D_iters=4,
+        wgan=False,
+        gan=True,
+        lsgan=False,
+        g_rollback_rule="strict",
+        dirname=tmp_path / "strict",
+        checkpoint_every=3,
+        resume=False,
+    )
+    assert res_strict["status"] == "complete"
+    assert len(res_strict["losses"]["residual_energy"]) == 3
