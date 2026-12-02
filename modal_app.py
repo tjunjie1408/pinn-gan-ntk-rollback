@@ -34,10 +34,7 @@ image = (
     .apt_install("git")
     .workdir(WORKDIR)
     .add_local_file(ROOT / "env/requirements.txt", f"{WORKDIR}/env/requirements.txt", copy=True)
-    .run_commands(
-        "python -m pip install --no-cache-dir torch==2.1.2 --index-url https://download.pytorch.org/whl/cu121",
-        "python -m pip install --no-cache-dir -r env/requirements.txt",
-    )
+    .run_commands("python -m pip install --no-cache-dir -r env/requirements.txt")
     .add_local_file(ROOT / "data/fetch.sh", f"{WORKDIR}/data/fetch.sh", copy=True)
     .run_commands("bash data/fetch.sh")
     .add_local_file(ROOT / ENTRYPOINT, f"{WORKDIR}/{ENTRYPOINT}", copy=True)
