@@ -1,0 +1,33 @@
+schema: neurips26-repro/v1
+paper:
+  id: "2605.15959"
+  official_code:
+    url: https://github.com/realcrane/PINN-GAN
+    sha: 081527f087b8228c4d2ebc8d17f5775f5f9911c6
+env:
+  kind: pip
+  base_image: python:3.11-slim-bookworm  # TODO: pin digest after Modal pilot image build
+compute:
+  hardware: NVIDIA L4
+  gpu_hours: null  # TODO: populate from Modal pilot and sweep billing
+  job_ids: []  # TODO: populate after detached Modal runs complete
+claims:
+  - id: 2605.15959/claim-table2-ntk-rollback  # TODO: verify canonical claim ID
+    anchor: Table 2, page 9
+    scale: reduced  # TODO: update after pilot and sweep
+    scale_notes: Pending L4 timing pilot before multi-seed sweep across Laplace, Klein-Gordon, Poisson, Reaction-Diffusion, and Viscous Burgers.
+    entrypoint: claims/pinn_gan_table2/run.sh
+    runtime_s: null  # TODO: populate from verified Modal sweep logs
+    verdict: null  # TODO: verified | refuted | inconclusive after multi-seed runs
+    confidence: null  # TODO
+    justification: "TODO: populate after multi-seed GPU reproduction completes."
+provenance:
+  harness: antigravity
+  models: []  # TODO: record model identifiers before submission
+  human_involvement: steering
+  consulted_other_repros: false
+  # trace: TODO link the provenance trace if available
+consent:
+  license: null  # TODO: select a license for original files before submission
+  pii_scrubbed: false  # TODO: submitter to confirm
+  terms_accepted: false  # TODO: obtain submitter's consent before submission

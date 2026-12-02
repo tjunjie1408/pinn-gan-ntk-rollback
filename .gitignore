@@ -1,0 +1,30 @@
+# Python environments and caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.ipynb_checkpoints/
+
+# Builds
+dist/
+build/
+
+# Local settings and OS metadata
+.env
+.env.*
+.DS_Store
+Thumbs.db
+
+# Downloaded data and experiment outputs
+data/upstream/
+data/raw/
+data/cache/
+wandb/
+outputs/
+*.log
+!claims/pinn_gan_table2/logs/*.log
