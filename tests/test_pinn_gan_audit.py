@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import csv
+import json
 import math
 import re
 import sys
@@ -16,6 +18,12 @@ SRC_DIR = REPO_ROOT / "claims" / "pinn_gan_table2" / "src"
 if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
+from aggregate_sweep import (  # noqa: E402
+    FORBIDDEN_LOG_RE,
+    determine_overall_verdict,
+    evaluate_paired_arm,
+    summarize_positive_metric,
+)
 from audit_pinn_gan import _run_self_check  # noqa: E402
 from checkpoint_runner import run_checkpointed_training  # noqa: E402
 from pde_reference import (  # noqa: E402
@@ -297,3 +305,104 @@ def test_checkpoint_runner_exact_resume_parity_and_strict_rule(tmp_path: Path) -
     )
     assert res_strict["status"] == "complete"
     assert len(res_strict["losses"]["residual_energy"]) == 3
+
+
+def test_results_json_matches_committed_csvs() -> None:
+    results_path = REPO_ROOT / "claims" / "pinn_gan_table2" / "results.json"
+    results = json.loads(results_path.read_text(encoding="utf-8"))
+
+    assert results["schema"] == "neurips26-repro/results/v1"
+    assert results["verdict"] == "inconclusive"
+    assert results["scale"] == "reduced"
+    assert results["n_fits"] == 24
+    assert results["problems_tested"] == ["lap1", "kle"]
+    assert results["problems_unrun"] == ["pos", "burv", "rea"]
+    assert results["seeds"] == [0, 1, 2]
+    assert len(results["fits"]) == 24
+
+    per_fit_path = REPO_ROOT / "figures" / "pinn_gan_table2_per_fit.csv"
+    with per_fit_path.open(newline="", encoding="utf-8") as handle:
+        per_fit_rows = list(csv.DictReader(handle))
+    assert len(per_fit_rows) == 24
+
+    by_unit = {row["unit"]: row for row in per_fit_rows}
+    for fit in results["fits"]:
+        row = by_unit[fit["unit"]]
+        assert math.isclose(float(row["val_solution_mse"]), fit["val_solution_mse"], rel_tol=1e-12)
+        assert math.isclose(float(row["val_residual_mse"]), fit["val_residual_mse"], rel_tol=1e-12)
+        assert math.isclose(float(row["elapsed_s"]), fit["elapsed_s"], rel_tol=1e-12)
+        assert math.isfinite(fit["val_solution_mse"])
+        assert math.isfinite(fit["dense_solution_mse"])
+
+    summary_path = REPO_ROOT / "figures" / "pinn_gan_table2_summary.csv"
+    with summary_path.open(newline="", encoding="utf-8") as handle:
+        summary_rows = list(csv.DictReader(handle))
+    assert len(summary_rows) == 8
+    for row in summary_rows:
+        arm_key = f"{row['problem']}_{row['method']}_{row['rollback']}"
+        arm_info = results["arm_summaries"][arm_key]
+        assert math.isclose(
+            float(row["val_mse_geom_mean"]), arm_info["val_solution_mse"]["geom_mean"], rel_tol=1e-12
+        )
+        pair_key = f"{row['problem']}_{row['method']}"
+        assert row["arm_verdict"] == results["paired_comparisons"][pair_key]["arm_verdict"]
+
+    traj_path = REPO_ROOT / "figures" / "pinn_gan_training_trajectories.csv"
+    with traj_path.open(newline="", encoding="utf-8") as handle:
+        traj_rows = list(csv.DictReader(handle))
+    # 12 lap1 fits * 121 samples + 12 kle fits * 161 samples = 3,384 rows.
+    assert len(traj_rows) == 12 * 121 + 12 * 161
+
+
+def test_figures_csv_and_logs_hygiene() -> None:
+    targets = [
+        REPO_ROOT / "claims" / "pinn_gan_table2" / "results.json",
+        REPO_ROOT / "claims" / "pinn_gan_table2" / "logs" / "sweep-complete.json",
+        REPO_ROOT / "claims" / "pinn_gan_table2" / "logs" / "per_fit_audit_summary.jsonl",
+        *sorted((REPO_ROOT / "figures").glob("*.csv")),
+    ]
+    for path in targets:
+        raw = path.read_bytes()
+        assert b"\r" not in raw, f"CRLF detected in {path}"
+        text = raw.decode("utf-8")
+        assert not FORBIDDEN_LOG_RE.search(text), f"Forbidden path/volume token in {path}"
+
+
+def test_verdict_and_paired_arm_logic() -> None:
+    stats = summarize_positive_metric([1.0, 10.0, 100.0])
+    assert math.isclose(float(stats["geom_mean"]), 10.0, rel_tol=1e-12)
+
+    passing = evaluate_paired_arm([1e-3, 1e-2, 5e-3], [1e-6, 2e-6, 3e-6])
+    assert passing["arm_verdict"] == "pass_within_confounded_budget"
+    assert passing["rb_beats_norb_count"] == 3
+    assert passing["seed_spread_non_overlapping"] is True
+
+    unstable = evaluate_paired_arm([4e-3, 2e-2, 1.5e-3], [1.7e-4, 2.4e-3, 3.9e-3])
+    assert unstable["arm_verdict"] == "fail_multi_seed_stability"
+    assert unstable["rb_beats_norb_count"] == 2
+    assert unstable["seed_spread_non_overlapping"] is False
+
+    assert (
+        determine_overall_verdict(
+            {"lap1_lsgan": "pass_within_confounded_budget", "kle_lsgan": "fail_multi_seed_stability"},
+            scale="reduced",
+            ablation_mode="upstream",
+        )[0]
+        == "inconclusive"
+    )
+    assert (
+        determine_overall_verdict(
+            {"pos_gan": "pass_within_confounded_budget", "lap1_gan": "pass_within_confounded_budget"},
+            scale="full",
+            ablation_mode="matched_20_20_norb",
+        )[0]
+        == "verified"
+    )
+    assert (
+        determine_overall_verdict(
+            {"lap1_gan": "fail_no_improvement", "kle_gan": "fail_no_improvement"},
+            scale="reduced",
+            ablation_mode="upstream",
+        )[0]
+        == "refuted"
+    )

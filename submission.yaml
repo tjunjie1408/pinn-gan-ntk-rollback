@@ -8,19 +8,20 @@ env:
   kind: pip
   base_image: python:3.11-slim-bookworm  # TODO: pin digest after Modal pilot image build
 compute:
-  hardware: NVIDIA L4
-  gpu_hours: null  # TODO: populate from Modal pilot and sweep billing
-  job_ids: []  # TODO: populate after detached Modal runs complete
+  hardware: NVIDIA T4
+  gpu_hours: 35.181024  # Sum of fit elapsed_s/3600 across 24 fits; Modal ap-HQrRSNW8RpmCxtHhS8L3tX billed $25.46292532 total.
+  job_ids:
+    - ap-HQrRSNW8RpmCxtHhS8L3tX
 claims:
   - id: 2605.15959/claim-table2-ntk-rollback  # TODO: verify canonical claim ID
     anchor: Table 2, page 9
-    scale: reduced  # TODO: update after pilot and sweep
-    scale_notes: Pending L4 timing pilot before multi-seed sweep across Laplace, Klein-Gordon, Poisson, Reaction-Diffusion, and Viscous Burgers.
+    scale: reduced
+    scale_notes: Three seeds (0, 1, 2) across Laplace (lap1, 3,000 epochs) and Klein-Gordon (kle, 4,000 epochs) comparing GAN and LSGAN with and without NTK/energy rollback (24 fits total). Poisson (pos), Viscous Burgers (burv), Reaction-Diffusion (rea), matched 20/20 inner-step controls, and strict G-rollback ablations remain unrun.
     entrypoint: claims/pinn_gan_table2/run.sh
-    runtime_s: null  # TODO: populate from verified Modal sweep logs
-    verdict: null  # TODO: verified | refuted | inconclusive after multi-seed runs
-    confidence: null  # TODO
-    justification: "TODO: populate after multi-seed GPU reproduction completes."
+    runtime_s: 126651.687896  # Sum of timed training elapsed_s across 24 T4 fits in pinn-gan-sweep-t4-v1; billing details in NOTES.md.
+    verdict: inconclusive
+    confidence: 0.85
+    justification: Across seeds 0-2 on NVIDIA T4, NTK plus energy rollback improved exact-solution validation MSE by 125x-1.85e8x on Laplace LSGAN, Laplace GAN, and Klein-Gordon GAN with non-overlapping spreads, while closely reproducing all four published seed-0 non-rollback baselines. However, Klein-Gordon LSGAN failed multi-seed stability: seed-2 rollback MSE (3.92e-3) was 2.50x worse than non-rollback (1.56e-3) with validation PDE residual rising to 1.78, accompanied by 54.7%-59.7% epochs missing generator rollback due to upstream best_G_step > 1. Only two of five Table 2 PDEs are tested, and upstream --disable-rollback reduces inner iterations 20x.
 provenance:
   harness: antigravity
   models: []  # TODO: record model identifiers before submission

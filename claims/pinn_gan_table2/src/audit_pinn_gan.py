@@ -16,6 +16,7 @@ import numpy as np
 import torch
 import torch.nn as nn
 
+from aggregate_sweep import aggregate_sweep, parse_billing_json
 from checkpoint_runner import run_checkpointed_training
 from pde_reference import (
     ANALYTICAL_PDES,
@@ -560,11 +561,40 @@ def _run_verify_resume_parity(args: argparse.Namespace) -> int:
     return 0
 
 
+def _run_aggregate(args: argparse.Namespace) -> int:
+    billing_usd = args.billing_usd
+    resource_costs: dict[str, float] | None = None
+    if args.billing_json:
+        parsed_total, resource_costs = parse_billing_json(
+            Path(args.billing_json), modal_app_id=args.modal_app_id
+        )
+        if billing_usd is None:
+            billing_usd = parsed_total
+
+    payload = aggregate_sweep(
+        Path(args.sweep_dir),
+        Path(args.repo_root),
+        modal_app_id=args.modal_app_id,
+        billing_usd=billing_usd,
+        resource_costs_usd=resource_costs,
+    )
+    _emit(
+        "aggregate_complete",
+        run_id=payload["run_id"],
+        verdict=payload["verdict"],
+        scale=payload["scale"],
+        n_fits=payload["n_fits"],
+        total_fit_elapsed_s=round(float(payload["total_fit_elapsed_s"]), 4),
+        billing_usd=payload["billing_usd"],
+    )
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="PINN-GAN + NTK Rollback audit harness.")
     parser.add_argument(
         "--mode",
-        choices=("self_check", "audit_upstream_curves", "fit", "verify_resume_parity"),
+        choices=("self_check", "audit_upstream_curves", "fit", "verify_resume_parity", "aggregate"),
         default="self_check",
     )
     parser.add_argument("--problem", choices=ALL_PROBLEMS, default="lap1")
@@ -586,6 +616,11 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--no-resume", dest="resume", action="store_false")
     parser.add_argument("--stop-after-epoch", type=int, default=None)
     parser.add_argument("--use-upstream-trainer", action="store_true", default=False)
+    parser.add_argument("--sweep-dir", default="outputs/pinn-gan-sweep-t4-v1")
+    parser.add_argument("--repo-root", default=".")
+    parser.add_argument("--modal-app-id", default=None)
+    parser.add_argument("--billing-usd", type=float, default=None)
+    parser.add_argument("--billing-json", default=None)
     return parser
 
 
@@ -597,6 +632,8 @@ def main() -> int:
         return _run_audit_upstream_curves()
     if args.mode == "verify_resume_parity":
         return _run_verify_resume_parity(args)
+    if args.mode == "aggregate":
+        return _run_aggregate(args)
     return _run_fit(args)
 
 
