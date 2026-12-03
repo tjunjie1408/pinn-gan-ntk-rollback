@@ -9,19 +9,22 @@ env:
   base_image: python:3.11-slim-bookworm  # TODO: pin digest after Modal pilot image build
 compute:
   hardware: NVIDIA T4
-  gpu_hours: 35.181024  # Sum of fit elapsed_s/3600 across 24 fits; Modal ap-HQrRSNW8RpmCxtHhS8L3tX billed $25.46292532 total.
+  gpu_hours: 35.181024  # Primary 24-fit sweep (results.json); plus 47.125756 T4 GPU-hours across 18 secondary C1 causal ablation fits (ap-HQrRSNW8RpmCxtHhS8L3tX $25.46292532; C1 apps $34.25516004).
   job_ids:
     - ap-HQrRSNW8RpmCxtHhS8L3tX
+    - ap-FyY1KaRlPt5EhhUvQKdxEb
+    - ap-7D8JmmWF4cMZ60itqmVBxB
+    - ap-wLYCViyyxmWeP8kkpEjlQE
 claims:
   - id: 2605.15959/claim-table2-ntk-rollback  # TODO: verify canonical claim ID
     anchor: Table 2, page 9
     scale: reduced
-    scale_notes: Three seeds (0, 1, 2) across Laplace (lap1, 3,000 epochs) and Klein-Gordon (kle, 4,000 epochs) comparing GAN and LSGAN with and without NTK/energy rollback (24 fits total). Poisson (pos), Viscous Burgers (burv), Reaction-Diffusion (rea), matched 20/20 inner-step controls, and strict G-rollback ablations remain unrun.
+    scale_notes: Primary 24-fit sweep (seeds 0, 1, 2 across lap1 3,000 epochs and kle 4,000 epochs) plus 18 secondary C1 causal ablation fits (12 matched 20/20 inner-step no-RB controls + 6 strict best_G_step >= 0 RB fits; 42 fits total). Poisson (pos), Viscous Burgers (burv), and Reaction-Diffusion (rea) remain unrun.
     entrypoint: claims/pinn_gan_table2/run.sh
-    runtime_s: 126651.687896  # Sum of timed training elapsed_s across 24 T4 fits in pinn-gan-sweep-t4-v1; billing details in NOTES.md.
+    runtime_s: 126651.687896  # Primary 24-fit timed training elapsed_s in pinn-gan-sweep-t4-v1; secondary 18-fit C1 ablation elapsed_s adds 169652.723064 s (see NOTES.md).
     verdict: inconclusive
-    confidence: 0.85
-    justification: Across seeds 0-2 on NVIDIA T4, NTK plus energy rollback improved exact-solution validation MSE by 125x-1.85e8x on Laplace LSGAN, Laplace GAN, and Klein-Gordon GAN with non-overlapping spreads, while closely reproducing all four published seed-0 non-rollback baselines. However, Klein-Gordon LSGAN failed multi-seed stability: seed-2 rollback MSE (3.92e-3) was 2.50x worse than non-rollback (1.56e-3) with validation PDE residual rising to 1.78, accompanied by 54.7%-59.7% epochs missing generator rollback due to upstream best_G_step > 1. Only two of five Table 2 PDEs are tested, and upstream --disable-rollback reduces inner iterations 20x.
+    confidence: 0.9
+    justification: Across seeds 0-2 on NVIDIA T4, NTK plus energy rollback improved validation MSE by 125x-1.85e8x on lap1 LSGAN, lap1 GAN, and kle GAN while reproducing all four seed-0 no-RB baselines, but kle LSGAN failed multi-seed stability (seed-2 RB 3.92e-3 was 2.50x worse than no-RB 1.56e-3, PDE residual 1.78, with 54.7%-59.7% silent G-rollback misses under best_G_step > 1). Controlled 18-fit causal ablations further show that matched 20/20 inner steps without rollback outperform RB on lap1 LSGAN (8.43x) and kle LSGAN (3.12x) and supply 2.97e6x on lap1 GAN, leaving only kle GAN genuinely stabilized by rollback; meanwhile fixing best_G_step > 1 to strict (>= 0) traps optimization at step 0 in 78.7%-99.9% of epochs. Two of five Table 2 PDEs are tested.
 provenance:
   harness: antigravity
   models: []  # TODO: record model identifiers before submission

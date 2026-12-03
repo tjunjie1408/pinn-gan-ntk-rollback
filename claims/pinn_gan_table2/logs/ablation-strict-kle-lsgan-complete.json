@@ -1,0 +1,47 @@
+{
+  "run_id": "pinn-gan-ablation-strict-kle-lsgan-t4-v1",
+  "orchestrator_call_id": "fc-01M8VTN2WWY3MRMF0VRCV698XN",
+  "gpu": "T4",
+  "rounds": 3,
+  "n_fits": 3,
+  "ablation_mode": "upstream",
+  "g_rollback_rule": "strict",
+  "fits": [
+    {
+      "status": "complete",
+      "resumed": false,
+      "unit": "kle_lsgan_rb_upstream_strict_seed0",
+      "hardware": "T4",
+      "wall_s": 1923.30706242,
+      "completed_epochs": 4000,
+      "elapsed_s": 8515.309158132,
+      "chunk_elapsed_s": 1913.607935301,
+      "val_solution_mse": 0.00920458510518074,
+      "val_residual_mse": 0.13182158768177032
+    },
+    {
+      "status": "complete",
+      "resumed": false,
+      "unit": "kle_lsgan_rb_upstream_strict_seed1",
+      "hardware": "T4",
+      "wall_s": 2006.8835323600001,
+      "completed_epochs": 4000,
+      "elapsed_s": 8599.556954226,
+      "chunk_elapsed_s": 1997.5723789339995,
+      "val_solution_mse": 0.025398733094334602,
+      "val_residual_mse": 0.43311411142349243
+    },
+    {
+      "status": "complete",
+      "resumed": false,
+      "unit": "kle_lsgan_rb_upstream_strict_seed2",
+      "hardware": "T4",
+      "wall_s": 2176.29912716,
+      "completed_epochs": 4000,
+      "elapsed_s": 8768.686587307,
+      "chunk_elapsed_s": 2167.253337963,
+      "val_solution_mse": 0.025671860203146935,
+      "val_residual_mse": 0.32716262340545654
+    }
+  ]
+}

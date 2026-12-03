@@ -3,7 +3,7 @@
 **Paper:** *When and Why Adversarial Training Improves PINNs: A Neural Tangent Kernel Perspective* (Cao, So, Wang, Wang — [arXiv:2605.15959v2](https://arxiv.org/abs/2605.15959v2))  
 **Upstream Code:** [`realcrane/PINN-GAN`](https://github.com/realcrane/PINN-GAN) @ `081527f087b8228c4d2ebc8d17f5775f5f9911c6`  
 **Audit Target:** **Table 2, Page 9** (`GAN` / `LSGAN` +/- NTK & Residual-Energy Rollback)  
-**Status:** Reduced-scale 3-seed sweep complete on `lap1` and `kle` (`24` T4 fits, verdict **`inconclusive`**); `pos`, `burv`, `rea` and causal ablations (`matched_20_20_norb`, `g_rollback_rule=strict`) **`NOT RUN`**.
+**Status:** Reduced-scale 3-seed primary sweep (`24` T4 fits) plus secondary causal ablation (`18` T4 fits, `42` total) complete on `lap1` and `kle` (verdict **`inconclusive`**); `pos`, `burv`, and `rea` remain **`NOT RUN`**.
 
 ---
 
@@ -75,4 +75,22 @@ Executed detached via [`modal_app.py`](modal_app.py) (`ap-HQrRSNW8RpmCxtHhS8L3tX
    - Simultaneously, NTK energy-ascent violations (`r^T K_rr gamma > 0`) occur in `51.88%–61.03%` of epochs (`kle/lsgan/rb`). On `seed=2`, final validation PDE residual MSE blows up to **`1.781280`** (`71.0x` worse than `kle/lsgan/norb` seed-2 `0.025078`), and `65x65` dense interior solution MSE reaches `4.044102e-3` (`val_solution_mse = 3.917407e-3`).
    - By contrast, silent G-rollback failures remain much lower on `lap1/lsgan/rb` (`8.0%–14.7%`), `lap1/gan/rb` (`10.5%–12.2%`), and `kle/gan/rb` (`21.4%–28.4%`), where `r^T K_rr gamma > 0` averages `18.5%–37.5%`.
 3. **Dense-Interior & System Metrics:** Across all 24 fits, `65x65` dense-interior solution MSE closely tracks the `33x33` validation grid MSE, ruling out grid-collocation overfitting. Host RSS peaked at `3.505–3.549 GiB` and peak CUDA allocation stayed at `196.1–247.5 MiB`.
-4. **Verdict & Open Scope (`inconclusive`):** Because (i) `kle/LSGAN` fails multi-seed stability and overlaps `no-RB`, (ii) `RB` executes up to `20x` more inner steps than upstream `no-RB`, and (iii) only `2/5` PDEs (`lap1`, `kle`) are tested (`pos`, `burv`, `rea` unrun), the sweep verdict is **`inconclusive`**. Follow-up causal ablations (`matched_20_20_norb` and `g_rollback_rule=strict`) remain **`NOT RUN`**.
+4. **Verdict & Open Scope (`inconclusive`):** Because (i) `kle/LSGAN` fails multi-seed stability and overlaps `no-RB`, (ii) `RB` executes up to `20x` more inner steps than upstream `no-RB`, and (iii) only `2/5` PDEs (`lap1`, `kle`) are tested (`pos`, `burv`, `rea` unrun), the primary Table 2 sweep verdict is **`inconclusive`**.
+
+---
+
+## 5. Secondary Causal Ablation Study (18 T4 Fits; 42 Fits Combined)
+
+To isolate both Pass 3 audit mechanisms, we executed 18 additional NVIDIA T4 fits across three detached Modal apps (`169,652.723064 s` = `47.125756 GPU-hours`, total C1 billing **`$34.25516004`**; cumulative Modal billing across Pilot, Benchmark, Primary Sweep, and C1 Ablations = **`$60.23241206`**):
+1. **Matched 20/20 Inner-Step Control (`pinn-gan-ablation-20x20-t4-v1`):** App `ap-FyY1KaRlPt5EhhUvQKdxEb` (Call `fc-01M8VTKWMTW963SNPAN0TSNDY6`, `4` rounds, `12` fits: `lap1,kle × gan,lsgan × norb × seeds 0..2`, **`$22.99769304`** = `T4 $17.64388545 + CPU $3.23419031 + Memory $2.11535429 + Egress $0.00426299`). Uses `(G_iters=20, D_iters=20, ntk=False, energy=False)`.
+2. **Strict Generator Rollback (`kle/LSGAN`):** App `ap-7D8JmmWF4cMZ60itqmVBxB` (`pinn-gan-ablation-strict-kle-lsgan-t4-v1`, Call `fc-01M8VTN2WWY3MRMF0VRCV698XN`, `3` rounds, `3` fits, **`$5.29974584`** = `T4 $4.02262655 + CPU $0.78558758 + Memory $0.49043573 + Egress $0.00109598`). Enforces `g_rollback_rule=strict` (`best_G_step >= 0`).
+3. **Strict Generator Rollback (`lap1/GAN`):** App `ap-wLYCViyyxmWeP8kkpEjlQE` (`pinn-gan-ablation-strict-lap1-gan-t4-v1`, Call `fc-01M8VTNJPTPN6EQK47X1ECEJ85`, `4` rounds, `3` fits, **`$5.95772116`** = `T4 $4.48542274 + CPU $0.91705107 + Memory $0.55380802 + Egress $0.00143933`). Enforces `g_rollback_rule=strict`.
+
+| Arm (`PDE / Method`) | `no-RB (1/1)` Geom Mean | `no-RB (20/20)` (`s0 / s1 / s2`, Geom Mean) | `RB (upstream >1)` Geom Mean | `RB (strict >=0)` (`s0 / s1 / s2`, Geom Mean) | Key Causal Takeaway |
+|---|---:|---|---:|---|---|
+| **`lap1 / LSGAN`** | `1.234e-8` | `5.65e-13 / 5.54e-13 / 4.30e-13` (**`5.122e-13`**) | `4.318e-12` | — | **`no-RB (20/20)` beats `RB` by `8.43x` (3/3 seeds)**; gain comes from 20x steps. |
+| **`lap1 / GAN`** | `7.190e-5` | `2.87e-11 / 2.42e-11 / 2.05e-11` (`2.424e-11`) | `1.005e-11` | `4.38e-11 / 5.84e-5 / 2.26e-4` (**`8.326e-7`**) | 20x steps deliver **`2.97e6x`** (`RB` adds `2.41x`); `strict` freezes at `G=0` (`92.0%` mean) & collapses `s1,s2`. |
+| **`kle / LSGAN`** | `5.276e-3` | `5.10e-4 / 2.60e-4 / 4.06e-4` (**`3.775e-4`**) | `1.177e-3` | `9.20e-3 / 2.54e-2 / 2.57e-2` (**`1.817e-2`**) | **`no-RB (20/20)` beats `RB` by `3.12x`** & cures `s2` `1.78` spike (`1.00e-3`); `strict` freezes `98.8%` at `G=0`. |
+| **`kle / GAN`** | `1.548e-2` | `1.71e-8 / 1.65e-2 / 6.38e-9` (`1.215e-6`) | **`9.570e-10`** | — | **Only arm helped by rollback:** rescues `s1` collapse (`9.79e6x`) and cuts `s0/s2` by `79.5x / 2.63x`. |
+
+- **Mechanistic Interpretation:** Because upstream PINN-GAN rolls back network weights without resetting Adam first/second moments (or when stochastic grid jitter creates uphill steps from `step 0`), strict monotonic restoration (`best_G_step >= 0`) rejects all 20 candidate steps in `78.73%–99.93%` of epochs (`lap1/GAN strict`: `2,362 / 2,946 / 2,970` of `3,000`; `kle/LSGAN strict`: `3,874 / 3,997 / 3,989` of `4,000`). Upstream's `if best_G_step > 1:` bug unintentionally supplies non-monotone escape perturbations, explaining why fixing the bug alone collapses training. Outputs are indexed in [`figures/pinn_gan_causal_ablation_summary.csv`](figures/pinn_gan_causal_ablation_summary.csv), [`figures/pinn_gan_causal_ablation_per_fit.csv`](figures/pinn_gan_causal_ablation_per_fit.csv), [`figures/pinn_gan_causal_ablation_trajectories.csv`](figures/pinn_gan_causal_ablation_trajectories.csv), and [`figures/pinn_gan_causal_ablation.png`](figures/pinn_gan_causal_ablation.png).

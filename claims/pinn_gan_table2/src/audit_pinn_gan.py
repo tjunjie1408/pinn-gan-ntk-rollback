@@ -16,7 +16,7 @@ import numpy as np
 import torch
 import torch.nn as nn
 
-from aggregate_sweep import aggregate_sweep, parse_billing_json
+from aggregate_sweep import aggregate_ablation, aggregate_sweep, parse_billing_json
 from checkpoint_runner import run_checkpointed_training
 from pde_reference import (
     ANALYTICAL_PDES,
@@ -590,11 +590,29 @@ def _run_aggregate(args: argparse.Namespace) -> int:
     return 0
 
 
+def _run_aggregate_ablation(args: argparse.Namespace) -> int:
+    ab_dirs = [Path(p) for p in args.ablation_dirs]
+    payload = aggregate_ablation(
+        Path(args.sweep_dir),
+        ab_dirs,
+        Path(args.repo_root),
+    )
+    _emit("aggregate_ablation_complete", **payload)
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="PINN-GAN + NTK Rollback audit harness.")
     parser.add_argument(
         "--mode",
-        choices=("self_check", "audit_upstream_curves", "fit", "verify_resume_parity", "aggregate"),
+        choices=(
+            "self_check",
+            "audit_upstream_curves",
+            "fit",
+            "verify_resume_parity",
+            "aggregate",
+            "aggregate_ablation",
+        ),
         default="self_check",
     )
     parser.add_argument("--problem", choices=ALL_PROBLEMS, default="lap1")
@@ -617,6 +635,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--stop-after-epoch", type=int, default=None)
     parser.add_argument("--use-upstream-trainer", action="store_true", default=False)
     parser.add_argument("--sweep-dir", default="outputs/pinn-gan-sweep-t4-v1")
+    parser.add_argument("--ablation-dirs", nargs="+", default=[])
     parser.add_argument("--repo-root", default=".")
     parser.add_argument("--modal-app-id", default=None)
     parser.add_argument("--billing-usd", type=float, default=None)
@@ -634,6 +653,8 @@ def main() -> int:
         return _run_verify_resume_parity(args)
     if args.mode == "aggregate":
         return _run_aggregate(args)
+    if args.mode == "aggregate_ablation":
+        return _run_aggregate_ablation(args)
     return _run_fit(args)
 
 

@@ -3,7 +3,7 @@
 **Paper:** Cao, So, Wang, Wang, [*When and Why Adversarial Training Improves PINNs: A Neural Tangent Kernel Perspective*](https://arxiv.org/abs/2605.15959v2)  
 **Upstream Repository:** [`realcrane/PINN-GAN`](https://github.com/realcrane/PINN-GAN) @ `081527f087b8228c4d2ebc8d17f5775f5f9911c6` (zero upstream source files vendored; cloned at build time via `data/fetch.sh`)  
 **Target Claim:** **Table 2 (Page 9)** — NTK-guided discriminator rollback plus residual-energy generator rollback vs adversarial baseline (`no-RB`) for GAN and LSGAN PINNs  
-**Audit Verdict:** **`inconclusive`** (`scale: reduced`, `lap1` and `kle` over seeds `0, 1, 2`; `24` T4 fits)
+**Audit Verdict:** **`inconclusive`** (`scale: reduced`, `lap1` and `kle` over seeds `0, 1, 2`; `24` primary T4 fits + `18` C1 causal-ablation T4 fits = `42` fits total)
 
 ---
 
@@ -11,7 +11,9 @@
 
 We executed a 24-fit multi-seed (`0, 1, 2`) reproduction and independent audit of Table 2 across Laplace (`lap1`, `3,000` epochs) and Klein-Gordon (`kle`, `4,000` epochs) on NVIDIA T4 GPUs (`ap-HQrRSNW8RpmCxtHhS8L3tX`, `35.181024 GPU-hours`, `$25.46292532` recorded billing). Three of four tested `(PDE, method)` arms—**Laplace LSGAN** (`125x–16,839x` improvement), **Laplace GAN** (`5.47e5x–1.85e8x`), and **Klein-Gordon GAN** (`6.21e6x–7.68e7x`)—reproduced multi-order-of-magnitude validation MSE reductions across all three seeds with non-overlapping spreads, while matching all four published `seed=0` non-rollback baselines.
 
-However, **Klein-Gordon LSGAN** failed multi-seed stability: seed-2 RB (`val_solution_mse = 3.917e-3`) degraded **`2.50x` worse** than seed-2 `no-RB` (`1.564e-3`) while its PDE residual MSE jumped to `1.781`, causing RB and `no-RB` seed distributions to overlap (`geom_mean = 1.177e-3` vs `5.276e-3`). Rollback telemetry traced directly to our static code audit confirms that `kle/LSGAN RB` suffered silent generator rollback omissions (`best_G_step in {0, 1}` under upstream `if best_G_step > 1:`) in **`54.7%–59.7%`** of all `4,000` epochs. Combined with the unisolated `20x` inner-step confounder (`1/1` steps in upstream `--disable-rollback` vs `20/20` in `RB`) and `3/5` remaining Table 2 PDEs (`pos`, `burv`, `rea`), the Table 2 claim is classified as **`inconclusive`**.
+However, **Klein-Gordon LSGAN** failed multi-seed stability: seed-2 RB (`val_solution_mse = 3.917e-3`) degraded **`2.50x` worse** than seed-2 `no-RB` (`1.564e-3`) while its PDE residual MSE jumped to `1.781`, causing RB and `no-RB` seed distributions to overlap (`geom_mean = 1.177e-3` vs `5.276e-3`). Rollback telemetry traced directly to our static code audit confirms that `kle/LSGAN RB` suffered silent generator rollback omissions (`best_G_step in {0, 1}` under upstream `if best_G_step > 1:`) in **`54.7%–59.7%`** of all `4,000` epochs. Combined with the unisolated `20x` inner-step confounder and `3/5` remaining Table 2 PDEs (`pos`, `burv`, `rea`), the Table 2 claim is classified as **`inconclusive`**.
+
+To separate step-count effects from genuine rollback utility, we ran **18 additional T4 causal-ablation fits** (`$34.25516004`; cumulative Modal spend `$60.23241206`). At a matched `20/20` inner-step budget without rollback, `lap1/LSGAN` (`5.122e-13`) beats `RB` by `8.43x`, `kle/LSGAN` (`3.775e-4`) beats `RB` by `3.12x` and eliminates seed-2's `1.78` residual explosion, and `lap1/GAN` improves `2.97e6x` over `1/1 no-RB` (leaving only `2.41x` to rollback). Only `kle/GAN` exhibits clear multi-seed stabilization from rollback (`1,270x` geometric-mean gain over `20/20`, rescuing seed 1 from `1.65e-2` collapse). Meanwhile, fixing upstream `if best_G_step > 1:` to strict monotonic rollback (`best_G_step >= 0`) freezes optimization (`best_G_step = 0` in `78.7%–99.9%` of epochs), collapsing both `kle/LSGAN` (`1.82e-2`) and `lap1/GAN` (`8.33e-7`).
 
 ---
 
@@ -43,6 +45,23 @@ All metrics are computed offline from [`claims/pinn_gan_table2/results.json`](cl
 1. **Assumption Audit (`if best_G_step > 1:` Silent Bug):** Upstream generator energy rollback only triggers when step 2 or later beats initial energy. Telemetry across the 12 RB runs shows `best_G_step in {0, 1}` in `8.0%–14.7%` of epochs (`lap1/LSGAN`), `10.5%–12.2%` (`lap1/GAN`), `21.4%–28.4%` (`kle/GAN`), and **`54.7%–59.7%` (`kle/LSGAN`)**. Without restoration on those epochs, `optiG` keeps the unrolled 20th inner iterate—driving `kle/LSGAN` seed-2 PDE residual MSE to `1.781` and overlapping baseline spreads.
 2. **Baseline Fairness Audit (`20x` Confounder):** Upstream `--disable-rollback` both turns off rollback checks and shrinks `(G_iters, D_iters)` from `(20, 20)` to `(1, 1)` (`641–1,108 s` vs `7,739–12,986 s` per fit). Thus the three passing arms cannot yet be attributed purely to rollback rather than `20x` more inner optimization evaluations.
 3. **Metric & Dense-Grid Audit:** Separate exact-solution (`val_solution_mse`) and PDE-residual (`val_residual_mse`) scoring plus `65x65` dense-interior evaluations match closely across all 24 fits (`kle/LSGAN RB seed=2` dense MSE `4.044e-3` vs `3.917e-3`), confirming failures reflect genuine solution degradation rather than collocation-grid artifacts.
-4. **Compute & Scope Boundary:** `pos`, `burv`, and `rea` plus causal ablations (`matched_20_20_norb` and `g_rollback_rule=strict`) were not part of this 24-fit run and remain `NOT RUN`.
+4. **Compute & Scope Boundary:** `pos`, `burv`, and `rea` remain `NOT RUN`. The primary 24-fit sweep and secondary 18-fit causal ablations together characterize all mechanisms on `lap1` and `kle`.
 
 ![Training Curves and Generator Rollback Off-by-One Audit](figures/pinn_gan_rollback_diagnostics.png)
+
+---
+
+## 5. Causal Ablation Audit: 20x Step Budget & Off-by-One Rollback Dependency
+
+Across `42` total NVIDIA T4 fits ([summary CSV](figures/pinn_gan_causal_ablation_summary.csv), [per-fit CSV](figures/pinn_gan_causal_ablation_per_fit.csv)), we evaluated two controlled regimes (`12` `matched_20_20_norb` fits on `ap-FyY1KaRlPt5EhhUvQKdxEb`, `$22.99769304`; `3` `kle/lsgan/rb strict` fits on `ap-7D8JmmWF4cMZ60itqmVBxB`, `$5.29974584`; `3` `lap1/gan/rb strict` fits on `ap-wLYCViyyxmWeP8kkpEjlQE`, `$5.95772116`):
+
+| Arm | `No-RB (1/1)` Geom Mean | `No-RB (20/20 Matched)` Geom Mean | `RB (Upstream >1)` Geom Mean | `RB (Strict >=0)` Geom Mean | Causal Finding |
+|---|---:|---:|---:|---:|---|
+| **`lap1 / LSGAN`** | `1.234e-8` | **`5.122e-13`** | `4.318e-12` | — | Matched `20/20` beats `RB` by `8.43x` across 3/3 seeds (`0.43–0.56e-12`). |
+| **`lap1 / GAN`** | `7.190e-5` | `2.424e-11` | **`1.005e-11`** | `8.326e-7` | `20/20` captures `2.97e6x` (`RB` adds `2.41x`); `strict` freezes `92.0%` at `G=0`. |
+| **`kle / LSGAN`** | `5.276e-3` | **`3.775e-4`** | `1.177e-3` | `1.817e-2` | `20/20` beats `RB` by `3.12x` and cures `s2` divergence; `strict` freezes `98.8%`. |
+| **`kle / GAN`** | `1.548e-2` | `1.215e-6` | **`9.570e-10`** | — | Only arm needing rollback: rescues `s1` (`1.65e-2 -> 1.68e-9`) cleanly. |
+
+Why does fixing an obvious off-by-one bug (`best_G_step > 1 -> >= 0`) degrade training? Under `strict` monotonic rollback, whenever all 20 inner steps increase sampled residual energy relative to step 0, weights reset without resetting Adam moments or noise barriers, trapping `G` at `best_G_step = 0` for **`96.85%–99.93%` (`kle/LSGAN`)** and **`78.73%–99.00%` (`lap1/GAN`)** of epochs. The upstream `best_G_step > 1` bug acts as an accidental escape hatch whenever `best_G_step in {0, 1}`.
+
+![Causal Decomposition Across Four Regimes and Trajectory Curves](figures/pinn_gan_causal_ablation.png)

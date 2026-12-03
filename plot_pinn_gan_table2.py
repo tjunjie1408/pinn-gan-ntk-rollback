@@ -302,6 +302,169 @@ def plot_rollback_diagnostics(
     return out
 
 
+def plot_causal_ablation(
+    ablation_per_fit: list[dict[str, object]],
+    ablation_summary: list[dict[str, object]],
+    primary_trajectories: list[dict[str, object]],
+    ablation_trajectories: list[dict[str, object]],
+    figures_dir: Path,
+) -> Path:
+    plt.rcParams.update(
+        {
+            "font.family": "DejaVu Sans",
+            "font.size": 9,
+            "axes.spines.top": False,
+            "axes.spines.right": False,
+        }
+    )
+    fig, axes = plt.subplots(1, 2, figsize=(13.2, 5.4))
+    fig.subplots_adjust(left=0.07, right=0.98, top=0.80, bottom=0.20, wspace=0.22)
+    ax_reg, ax_traj = axes
+
+    regimes = [
+        ("norb_1x1", -0.27, "#d95f02", "o", "No-RB (1/1 baseline)"),
+        ("norb_20x20", -0.09, "#2563eb", "^", "No-RB (20/20 matched)"),
+        ("rb_upstream", 0.09, "#1b9e77", "s", "RB (upstream best_G > 1)"),
+        ("rb_strict", 0.27, "#dc2626", "X", "RB (strict best_G >= 0)"),
+    ]
+    summary_map = {
+        (str(r["problem"]), str(r["method"]), str(r["regime"])): r for r in ablation_summary
+    }
+    seed_offsets = {0: -0.024, 1: 0.0, 2: 0.024}
+
+    for idx, (prob, meth, _lbl) in enumerate(ARM_ORDER):
+        if idx > 0:
+            ax_reg.axvline(idx - 0.5, color="#e5e7eb", linestyle="--", lw=0.9, zorder=1)
+        for reg, x_shift, color, marker, label in regimes:
+            pts = sorted(
+                (
+                    r
+                    for r in ablation_per_fit
+                    if r["problem"] == prob and r["method"] == meth and r["regime"] == reg
+                ),
+                key=lambda r: int(r["seed"]),  # type: ignore[arg-type]
+            )
+            if not pts:
+                continue
+            xs = [idx + x_shift + seed_offsets.get(int(r["seed"]), 0.0) for r in pts]  # type: ignore[arg-type]
+            ys = [max(float(r["val_solution_mse"]), 1e-13) for r in pts]  # type: ignore[arg-type]
+            ax_reg.scatter(
+                xs,
+                ys,
+                color=color,
+                marker=marker,
+                s=42,
+                alpha=0.9,
+                edgecolors="white",
+                linewidths=0.5,
+                label=label if (prob, meth) == ("lap1", "gan") else None,
+                zorder=4,
+            )
+            gm = float(summary_map[(prob, meth, reg)]["val_mse_geom_mean"])  # type: ignore[arg-type]
+            ax_reg.hlines(
+                gm,
+                idx + x_shift - 0.06,
+                idx + x_shift + 0.06,
+                colors=color,
+                linewidths=2.2,
+                zorder=5,
+            )
+
+    ax_reg.set_yscale("log")
+    ax_reg.set_ylim(1e-13, 1e-1)
+    ax_reg.set_xlim(-0.5, len(ARM_ORDER) - 0.5)
+    ax_reg.set_xticks(range(len(ARM_ORDER)), [lbl for _, _, lbl in ARM_ORDER])
+    ax_reg.set_ylabel("Validation Solution MSE")
+    ax_reg.set_title("(a) Four-Regime Causal Decomposition (Seeds 0–2)", loc="left", fontweight="bold")
+    ax_reg.grid(axis="y", alpha=0.25, which="both", lw=0.6)
+
+    handles, labels = ax_reg.get_legend_handles_labels()
+    fig.legend(
+        handles,
+        labels,
+        loc="lower center",
+        ncol=4,
+        bbox_to_anchor=(0.31, 0.02),
+        frameon=False,
+        fontsize=8.3,
+    )
+
+    # Panel (b): compare norb_20x20, rb_upstream, and rb_strict epoch curves on lap1/GAN and kle/LSGAN.
+    combined_traj: list[dict[str, object]] = []
+    for row in primary_trajectories:
+        combined_traj.append(
+            {
+                **row,
+                "regime": "norb_1x1" if row["rollback"] == "norb" else "rb_upstream",
+            }
+        )
+    combined_traj.extend(ablation_trajectories)
+
+    traj_specs = [
+        ("lap1", "gan", "norb_20x20", "#2563eb", "--", "lap1 GAN: No-RB (20/20)"),
+        ("lap1", "gan", "rb_upstream", "#1b9e77", "-", "lap1 GAN: RB (upstream)"),
+        ("lap1", "gan", "rb_strict", "#dc2626", "-.", "lap1 GAN: RB (strict)"),
+        ("kle", "lsgan", "norb_20x20", "#0284c7", ":", "kle LSGAN: No-RB (20/20)"),
+        ("kle", "lsgan", "rb_strict", "#991b1b", (0, (3, 1, 1, 1)), "kle LSGAN: RB (strict)"),
+    ]
+    for prob, meth, reg, color, linestyle, label in traj_specs:
+        for seed in (0, 1, 2):
+            pts = sorted(
+                (
+                    r
+                    for r in combined_traj
+                    if r["problem"] == prob
+                    and r["method"] == meth
+                    and r["regime"] == reg
+                    and int(r["seed"]) == seed  # type: ignore[arg-type]
+                ),
+                key=lambda r: int(r["epoch"]),  # type: ignore[arg-type]
+            )
+            ax_traj.plot(
+                [int(r["epoch"]) for r in pts],  # type: ignore[arg-type]
+                [max(float(r["val_mse"]), 1e-13) for r in pts],  # type: ignore[arg-type]
+                color=color,
+                linestyle=linestyle,
+                linewidth=1.7 if seed == 0 else 1.25,
+                alpha=0.92 if seed == 0 else 0.72,
+                label=label if seed == 0 else None,
+            )
+
+    ax_traj.set_yscale("log")
+    ax_traj.set_ylim(1e-13, 1.0)
+    ax_traj.set_xlim(0, 4050)
+    ax_traj.set_xlabel("Training Epoch")
+    ax_traj.set_ylabel("Validation Solution MSE")
+    ax_traj.set_title("(b) Matched 20/20 vs Strict-G Rollback Trajectories", loc="left", fontweight="bold")
+    ax_traj.grid(alpha=0.25, which="both", lw=0.6)
+    ax_traj.legend(loc="lower right", fontsize=7.6, frameon=True, facecolor="white", framealpha=0.94)
+
+    fig.text(
+        0.07,
+        0.93,
+        "Option C1 Causal Ablations: 20x Inner-Step Confounder & Strict G-Rollback Dependency",
+        fontsize=13.2,
+        fontweight="bold",
+    )
+    fig.text(
+        0.07,
+        0.875,
+        "42 NVIDIA T4 fits total | Matched 20/20 no-RB eliminates kle LSGAN instability; strict G >= 0 rollback freezes optimization (78.7%–99.9% best_G_step = 0)",
+        fontsize=9.0,
+        color="#4b5563",
+    )
+
+    out = figures_dir / "pinn_gan_causal_ablation.png"
+    fig.savefig(
+        out,
+        dpi=180,
+        facecolor="white",
+        metadata={"Software": "matplotlib"},
+    )
+    plt.close(fig)
+    return out
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--figures-dir", type=Path, default=FIGURES)
@@ -326,6 +489,28 @@ def main() -> None:
     p2 = plot_rollback_diagnostics(per_fit, trajectories, args.figures_dir)
     print(f"Rendered {p1}")
     print(f"Rendered {p2}")
+
+    ab_per_fit_path = args.figures_dir / "pinn_gan_causal_ablation_per_fit.csv"
+    ab_summary_path = args.figures_dir / "pinn_gan_causal_ablation_summary.csv"
+    ab_traj_path = args.figures_dir / "pinn_gan_causal_ablation_trajectories.csv"
+    if ab_per_fit_path.is_file() and ab_summary_path.is_file() and ab_traj_path.is_file():
+        ab_per_fit = read_csv(
+            ab_per_fit_path,
+            integers=("seed", "niters", "best_G_step_eq0", "best_G_step_eq1", "best_G_step_ge2"),
+            floats=("val_solution_mse", "val_residual_mse", "rKr_gamma_positive_ratio"),
+        )
+        ab_summary = read_csv(
+            ab_summary_path,
+            integers=("niters", "n_seeds"),
+            floats=("val_mse_geom_mean", "res_mse_geom_mean", "geom_ratio_vs_norb_1x1"),
+        )
+        ab_traj = read_csv(
+            ab_traj_path,
+            integers=("seed", "epoch", "best_G_step"),
+            floats=("val_mse", "train_mse", "residual_energy"),
+        )
+        p3 = plot_causal_ablation(ab_per_fit, ab_summary, trajectories, ab_traj, args.figures_dir)
+        print(f"Rendered {p3}")
 
 
 if __name__ == "__main__":

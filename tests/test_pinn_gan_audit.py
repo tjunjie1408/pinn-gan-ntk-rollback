@@ -20,6 +20,7 @@ if str(SRC_DIR) not in sys.path:
 
 from aggregate_sweep import (  # noqa: E402
     FORBIDDEN_LOG_RE,
+    REGIME_ORDER,
     determine_overall_verdict,
     evaluate_paired_arm,
     summarize_positive_metric,
@@ -406,3 +407,66 @@ def test_verdict_and_paired_arm_logic() -> None:
         )[0]
         == "refuted"
     )
+
+
+def test_causal_ablation_csvs_and_logs() -> None:
+    per_fit_path = REPO_ROOT / "figures" / "pinn_gan_causal_ablation_per_fit.csv"
+    summary_path = REPO_ROOT / "figures" / "pinn_gan_causal_ablation_summary.csv"
+    traj_path = REPO_ROOT / "figures" / "pinn_gan_causal_ablation_trajectories.csv"
+    ab_jsonl = REPO_ROOT / "claims" / "pinn_gan_table2" / "logs" / "ablation_per_fit_audit_summary.jsonl"
+    ab_completes = [
+        REPO_ROOT / "claims" / "pinn_gan_table2" / "logs" / "ablation-20x20-complete.json",
+        REPO_ROOT / "claims" / "pinn_gan_table2" / "logs" / "ablation-strict-kle-lsgan-complete.json",
+        REPO_ROOT / "claims" / "pinn_gan_table2" / "logs" / "ablation-strict-lap1-gan-complete.json",
+    ]
+
+    for path in (per_fit_path, summary_path, traj_path, ab_jsonl, *ab_completes):
+        raw = path.read_bytes()
+        assert b"\r" not in raw, f"CRLF detected in {path}"
+        text = raw.decode("utf-8")
+        assert not FORBIDDEN_LOG_RE.search(text), f"Forbidden path/volume token in {path}"
+
+    with per_fit_path.open(newline="", encoding="utf-8") as handle:
+        per_fit = list(csv.DictReader(handle))
+    assert len(per_fit) == 42
+
+    regime_counts: dict[str, int] = {}
+    grouped: dict[tuple[str, str, str], list[float]] = {}
+    for row in per_fit:
+        reg = row["regime"]
+        assert reg in REGIME_ORDER
+        regime_counts[reg] = regime_counts.get(reg, 0) + 1
+        val = float(row["val_solution_mse"])
+        assert math.isfinite(val) and val > 0.0
+        assert math.isfinite(float(row["val_residual_mse"]))
+        assert math.isfinite(float(row["dense_solution_mse"]))
+        grouped.setdefault((row["problem"], row["method"], reg), []).append(val)
+
+    assert regime_counts == {
+        "norb_1x1": 12,
+        "norb_20x20": 12,
+        "rb_upstream": 12,
+        "rb_strict": 6,
+    }
+
+    with summary_path.open(newline="", encoding="utf-8") as handle:
+        summary = list(csv.DictReader(handle))
+    assert len(summary) == 14
+
+    geom_by_group = {k: float(summarize_positive_metric(v)["geom_mean"]) for k, v in grouped.items()}
+    for srow in summary:
+        key = (srow["problem"], srow["method"], srow["regime"])
+        gm = geom_by_group[key]
+        assert math.isclose(float(srow["val_mse_geom_mean"]), gm, rel_tol=1e-12)
+        gm_1x1 = geom_by_group[(srow["problem"], srow["method"], "norb_1x1")]
+        gm_20x20 = geom_by_group[(srow["problem"], srow["method"], "norb_20x20")]
+        assert math.isclose(float(srow["geom_ratio_vs_norb_1x1"]), gm_1x1 / gm, rel_tol=1e-12)
+        assert math.isclose(float(srow["geom_ratio_vs_norb_20x20"]), gm_20x20 / gm, rel_tol=1e-12)
+
+    with traj_path.open(newline="", encoding="utf-8") as handle:
+        traj = list(csv.DictReader(handle))
+    # 9 lap1 fits * 121 samples + 9 kle fits * 161 samples = 2,538 rows.
+    assert len(traj) == 9 * 121 + 9 * 161
+    for trow in traj:
+        assert math.isfinite(float(trow["val_mse"]))
+        assert math.isfinite(float(trow["residual_energy"]))

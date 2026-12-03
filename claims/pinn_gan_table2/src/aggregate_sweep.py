@@ -18,6 +18,7 @@ from pde_reference import TABLE2_PUBLISHED, UPSTREAM_PINNED_SHA
 PROBLEM_ORDER = ("lap1", "kle", "pos", "burv", "rea")
 METHOD_ORDER = ("lsgan", "gan")
 ROLLBACK_ORDER = ("norb", "rb")
+REGIME_ORDER = ("norb_1x1", "norb_20x20", "rb_upstream", "rb_strict")
 FORBIDDEN_LOG_RE = re.compile(
     r"(?i)(?:[a-z]:\\|/run-logs\b|/__modal/volumes/|\bvo-[a-z0-9]{10,}\b)"
 )
@@ -187,27 +188,43 @@ def _subsample_epochs(niters: int, step: int = 25) -> list[int]:
     return sorted(set(epochs))
 
 
-def _sort_key_for_fit(audit: dict[str, Any]) -> tuple[int, int, int, int]:
+def classify_regime(audit: dict[str, Any]) -> str:
+    """Classify a fit into one of the four causal experimental regimes."""
+    rb = str(audit["rollback"])
+    ablation_mode = str(audit["ablation_mode"])
+    g_rule = str(audit["g_rollback_rule"])
+    if rb == "norb" and ablation_mode == "upstream":
+        return "norb_1x1"
+    if rb == "norb" and ablation_mode == "matched_20_20_norb":
+        return "norb_20x20"
+    if rb == "rb" and g_rule == "upstream":
+        return "rb_upstream"
+    if rb == "rb" and g_rule == "strict":
+        return "rb_strict"
+    raise ValueError(
+        f"Unrecognized regime: rollback={rb!r}, ablation_mode={ablation_mode!r}, g_rollback_rule={g_rule!r}"
+    )
+
+
+def _sort_key_for_fit(audit: dict[str, Any]) -> tuple[int, int, int, int, int]:
     prob = str(audit["problem"])
     meth = str(audit["method"])
     rb = str(audit["rollback"])
+    regime = classify_regime(audit)
     p_idx = PROBLEM_ORDER.index(prob) if prob in PROBLEM_ORDER else 99
     m_idx = METHOD_ORDER.index(meth) if meth in METHOD_ORDER else 99
     r_idx = ROLLBACK_ORDER.index(rb) if rb in ROLLBACK_ORDER else 99
-    return (p_idx, m_idx, r_idx, int(audit["seed"]))
+    reg_idx = REGIME_ORDER.index(regime) if regime in REGIME_ORDER else 99
+    return (p_idx, m_idx, r_idx, reg_idx, int(audit["seed"]))
 
 
-def aggregate_sweep(
+def _collect_sweep_fits(
     sweep_dir: Path,
-    repo_root: Path,
     *,
-    modal_app_id: str | None = None,
-    billing_usd: float | None = None,
-    resource_costs_usd: dict[str, float] | None = None,
-) -> dict[str, Any]:
-    """Aggregate completed fits, write results.json, logs, and backing CSVs."""
+    trajectory_mode: str = "rollback",
+) -> tuple[dict[str, Any], list[dict[str, Any]], list[dict[str, Any]]]:
+    """Load and validate all completed audit records and subsampled trajectories in a sweep dir."""
     sweep_dir = sweep_dir.resolve()
-    repo_root = repo_root.resolve()
     complete_path = sweep_dir / "sweep-complete.json"
     if not complete_path.is_file():
         raise FileNotFoundError(f"Missing sweep completion marker: {complete_path}")
@@ -228,24 +245,20 @@ def aggregate_sweep(
     audits_with_dir.sort(key=lambda pair: _sort_key_for_fit(pair[0]))
     if len(audits_with_dir) != int(sweep_complete.get("n_fits", len(audits_with_dir))):
         raise RuntimeError(
-            f"Fit count mismatch: found {len(audits_with_dir)} audits vs sweep-complete n_fits="
-            f"{sweep_complete.get('n_fits')}"
+            f"Fit count mismatch in {sweep_dir}: found {len(audits_with_dir)} audits vs "
+            f"sweep-complete n_fits={sweep_complete.get('n_fits')}"
         )
 
     per_fit_rows: list[dict[str, Any]] = []
     trajectory_rows: list[dict[str, Any]] = []
-    jsonl_lines: list[str] = []
-    grouped: dict[tuple[str, str, str], list[dict[str, Any]]] = {}
-    problems_seen: list[str] = []
 
     for audit, fdir in audits_with_dir:
         prob = str(audit["problem"])
         meth = str(audit["method"])
         rb = str(audit["rollback"])
+        regime = classify_regime(audit)
         seed = int(audit["seed"])
         niters = int(audit["niters"])
-        if prob not in problems_seen:
-            problems_seen.append(prob)
 
         ev = audit["independent_eval"]
         dense = ev["dense_interior"]
@@ -253,13 +266,16 @@ def aggregate_sweep(
         rt = audit["rollback_trace"]
         bg = rt["best_G_step"]
         bd = rt["best_D_step"]
-        silent_fail_frac = (int(bg["eq_0"]) + int(bg["eq_1"])) / max(int(bg["count"]), 1)
+        count = max(int(bg["count"]), 1)
+        eq0_frac = int(bg["eq_0"]) / count
+        silent_fail_frac = (int(bg["eq_0"]) + int(bg["eq_1"])) / count
 
         fit_record = {
             "unit": audit["unit"],
             "problem": prob,
             "method": meth,
             "rollback": rb,
+            "regime": regime,
             "ablation_mode": str(audit["ablation_mode"]),
             "g_rollback_rule": str(audit["g_rollback_rule"]),
             "seed": seed,
@@ -277,6 +293,7 @@ def aggregate_sweep(
             "best_G_step_eq0": int(bg["eq_0"]),
             "best_G_step_eq1": int(bg["eq_1"]),
             "best_G_step_ge2": int(bg["ge_2"]),
+            "best_G_step_eq0_frac": float(eq0_frac),
             "best_G_step_silent_fail_frac": float(silent_fail_frac),
             "best_G_step_mean": float(bg["mean"]),
             "best_D_step_eq0": int(bd["eq_0"]),
@@ -290,8 +307,6 @@ def aggregate_sweep(
             if isinstance(value, float) and not math.isfinite(value):
                 raise ValueError(f"Non-finite {key} in {audit['unit']}: {value}")
         per_fit_rows.append(fit_record)
-        jsonl_lines.append(json.dumps(fit_record, allow_nan=False))
-        grouped.setdefault((prob, meth, rb), []).append(fit_record)
 
         val_arr = np.load(fdir / "val_mse.npy")
         train_arr = np.load(fdir / "train_mse.npy")
@@ -308,11 +323,16 @@ def aggregate_sweep(
 
         for ep in _subsample_epochs(niters, step=25):
             idx = ep - 1
-            trajectory_rows.append(
+            row_t: dict[str, Any] = {
+                "problem": prob,
+                "method": meth,
+            }
+            if trajectory_mode == "regime":
+                row_t["regime"] = regime
+            else:
+                row_t["rollback"] = rb
+            row_t.update(
                 {
-                    "problem": prob,
-                    "method": meth,
-                    "rollback": rb,
                     "seed": seed,
                     "epoch": ep,
                     "val_mse": float(val_arr[idx]),
@@ -321,6 +341,39 @@ def aggregate_sweep(
                     "best_G_step": int(g_step_arr[idx]),
                 }
             )
+            trajectory_rows.append(row_t)
+
+    return sweep_complete, per_fit_rows, trajectory_rows
+
+
+def aggregate_sweep(
+    sweep_dir: Path,
+    repo_root: Path,
+    *,
+    modal_app_id: str | None = None,
+    billing_usd: float | None = None,
+    resource_costs_usd: dict[str, float] | None = None,
+) -> dict[str, Any]:
+    """Aggregate completed fits, write results.json, logs, and backing CSVs."""
+    repo_root = repo_root.resolve()
+    sweep_complete, raw_rows, trajectory_rows = _collect_sweep_fits(
+        sweep_dir, trajectory_mode="rollback"
+    )
+    per_fit_rows: list[dict[str, Any]] = []
+    jsonl_lines: list[str] = []
+    grouped: dict[tuple[str, str, str], list[dict[str, Any]]] = {}
+    problems_seen: list[str] = []
+
+    for rec in raw_rows:
+        fit_record = {k: v for k, v in rec.items() if k not in ("regime", "best_G_step_eq0_frac")}
+        prob = str(fit_record["problem"])
+        meth = str(fit_record["method"])
+        rb = str(fit_record["rollback"])
+        if prob not in problems_seen:
+            problems_seen.append(prob)
+        per_fit_rows.append(fit_record)
+        jsonl_lines.append(json.dumps(fit_record, allow_nan=False))
+        grouped.setdefault((prob, meth, rb), []).append(fit_record)
 
     paired_comparisons: dict[str, Any] = {}
     arm_statuses: dict[str, str] = {}
@@ -513,3 +566,154 @@ def aggregate_sweep(
         label="figures/pinn_gan_training_trajectories.csv",
     )
     return results_payload
+
+
+def _ablation_complete_filename(sweep_complete: dict[str, Any], fits: list[dict[str, Any]]) -> str:
+    mode = str(sweep_complete.get("ablation_mode", "upstream"))
+    g_rule = str(sweep_complete.get("g_rollback_rule", "upstream"))
+    if mode == "matched_20_20_norb":
+        return "ablation-20x20-complete.json"
+    if g_rule == "strict":
+        probs = {str(r["problem"]) for r in fits}
+        meths = {str(r["method"]) for r in fits}
+        if probs == {"kle"} and meths == {"lsgan"}:
+            return "ablation-strict-kle-lsgan-complete.json"
+        if probs == {"lap1"} and meths == {"gan"}:
+            return "ablation-strict-lap1-gan-complete.json"
+    return f"{sweep_complete['run_id']}-complete.json"
+
+
+def aggregate_ablation(
+    primary_sweep_dir: Path,
+    ablation_dirs: list[Path],
+    repo_root: Path,
+) -> dict[str, Any]:
+    """Aggregate primary + C1 causal ablations without modifying results.json."""
+    if not ablation_dirs:
+        raise ValueError("Expected at least one causal ablation directory.")
+    repo_root = repo_root.resolve()
+    claim_dir = repo_root / "claims" / "pinn_gan_table2"
+    figures_dir = repo_root / "figures"
+
+    _, primary_rows, _ = _collect_sweep_fits(primary_sweep_dir, trajectory_mode="regime")
+    ablation_rows: list[dict[str, Any]] = []
+    ablation_trajectories: list[dict[str, Any]] = []
+    ablation_complete_payloads: list[tuple[str, dict[str, Any]]] = []
+
+    for ab_dir in ablation_dirs:
+        sc, rows, traj = _collect_sweep_fits(ab_dir, trajectory_mode="regime")
+        ablation_rows.extend(rows)
+        ablation_trajectories.extend(traj)
+        ablation_complete_payloads.append((_ablation_complete_filename(sc, rows), sc))
+
+    ablation_rows.sort(key=_sort_key_for_fit)
+    combined_rows = sorted(primary_rows + ablation_rows, key=_sort_key_for_fit)
+
+    grouped: dict[tuple[str, str, str], list[dict[str, Any]]] = {}
+    problems_seen: list[str] = []
+    for row in combined_rows:
+        prob = str(row["problem"])
+        meth = str(row["method"])
+        regime = str(row["regime"])
+        if prob not in problems_seen:
+            problems_seen.append(prob)
+        grouped.setdefault((prob, meth, regime), []).append(row)
+
+    arm_geom: dict[tuple[str, str, str], float] = {}
+    for key, fits in grouped.items():
+        arm_geom[key] = float(
+            summarize_positive_metric([float(r["val_solution_mse"]) for r in fits])["geom_mean"]
+        )
+
+    summary_rows: list[dict[str, Any]] = []
+    for prob in problems_seen:
+        for meth in METHOD_ORDER:
+            gm_1x1 = arm_geom.get((prob, meth, "norb_1x1"))
+            gm_20x20 = arm_geom.get((prob, meth, "norb_20x20"))
+            for regime in REGIME_ORDER:
+                fits = grouped.get((prob, meth, regime), [])
+                if not fits:
+                    continue
+                val_stats = summarize_positive_metric([float(r["val_solution_mse"]) for r in fits])
+                res_stats = summarize_positive_metric([float(r["val_residual_mse"]) for r in fits])
+                dense_stats = summarize_positive_metric([float(r["dense_solution_mse"]) for r in fits])
+                elapsed_stats = summarize_positive_metric([float(r["elapsed_s"]) for r in fits])
+                eq0_stats = summarize_positive_metric(
+                    [float(r["best_G_step_eq0_frac"]) for r in fits]
+                )
+                silent_stats = summarize_positive_metric(
+                    [float(r["best_G_step_silent_fail_frac"]) for r in fits]
+                )
+                rkr_stats = summarize_positive_metric(
+                    [float(r["rKr_gamma_positive_ratio"]) for r in fits]
+                )
+                gm_here = float(val_stats["geom_mean"])
+                summary_rows.append(
+                    {
+                        "problem": prob,
+                        "display_name": str(TABLE2_PUBLISHED[prob]["display_name"]),
+                        "method": meth,
+                        "regime": regime,
+                        "niters": int(fits[0]["niters"]),
+                        "n_seeds": len(fits),
+                        "val_mse_mean": val_stats["mean"],
+                        "val_mse_sd": val_stats["sample_sd"],
+                        "val_mse_geom_mean": gm_here,
+                        "val_mse_min": val_stats["min"],
+                        "val_mse_max": val_stats["max"],
+                        "res_mse_geom_mean": res_stats["geom_mean"],
+                        "dense_mse_geom_mean": dense_stats["geom_mean"],
+                        "elapsed_s_mean": elapsed_stats["mean"],
+                        "best_G_eq0_frac_mean": eq0_stats["mean"],
+                        "best_G_silent_fail_frac_mean": silent_stats["mean"],
+                        "rKr_pos_ratio_mean": rkr_stats["mean"],
+                        "geom_ratio_vs_norb_1x1": (
+                            gm_1x1 / max(gm_here, 1e-300) if gm_1x1 is not None else ""
+                        ),
+                        "geom_ratio_vs_norb_20x20": (
+                            gm_20x20 / max(gm_here, 1e-300) if gm_20x20 is not None else ""
+                        ),
+                    }
+                )
+
+    per_fit_clean_fields = [k for k in combined_rows[0].keys() if k != "best_G_step_eq0_frac"]
+    per_fit_export = [{k: r[k] for k in per_fit_clean_fields} for r in combined_rows]
+    ablation_jsonl = "\n".join(
+        json.dumps({k: r[k] for k in per_fit_clean_fields}, allow_nan=False)
+        for r in ablation_rows
+    )
+
+    for fname, sc_payload in ablation_complete_payloads:
+        _write_json_lf(claim_dir / "logs" / fname, sc_payload, label=f"logs/{fname}")
+
+    _write_text_lf(
+        claim_dir / "logs" / "ablation_per_fit_audit_summary.jsonl",
+        ablation_jsonl + "\n",
+        label="logs/ablation_per_fit_audit_summary.jsonl",
+    )
+    _write_csv_lf(
+        figures_dir / "pinn_gan_causal_ablation_per_fit.csv",
+        per_fit_clean_fields,
+        per_fit_export,
+        label="figures/pinn_gan_causal_ablation_per_fit.csv",
+    )
+    _write_csv_lf(
+        figures_dir / "pinn_gan_causal_ablation_summary.csv",
+        list(summary_rows[0].keys()),
+        summary_rows,
+        label="figures/pinn_gan_causal_ablation_summary.csv",
+    )
+    _write_csv_lf(
+        figures_dir / "pinn_gan_causal_ablation_trajectories.csv",
+        list(ablation_trajectories[0].keys()),
+        ablation_trajectories,
+        label="figures/pinn_gan_causal_ablation_trajectories.csv",
+    )
+    return {
+        "n_primary_fits": len(primary_rows),
+        "n_ablation_fits": len(ablation_rows),
+        "n_combined_fits": len(combined_rows),
+        "n_summary_groups": len(summary_rows),
+        "n_trajectory_rows": len(ablation_trajectories),
+        "ablation_elapsed_s": sum(float(r["elapsed_s"]) for r in ablation_rows),
+    }

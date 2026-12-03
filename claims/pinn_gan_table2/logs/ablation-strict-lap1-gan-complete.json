@@ -1,0 +1,47 @@
+{
+  "run_id": "pinn-gan-ablation-strict-lap1-gan-t4-v1",
+  "orchestrator_call_id": "fc-01M8VTNJPTPN6EQK47X1ECEJ85",
+  "gpu": "T4",
+  "rounds": 4,
+  "n_fits": 3,
+  "ablation_mode": "upstream",
+  "g_rollback_rule": "strict",
+  "fits": [
+    {
+      "status": "complete",
+      "resumed": false,
+      "unit": "lap1_gan_rb_upstream_strict_seed0",
+      "hardware": "T4",
+      "wall_s": 2903.953120544,
+      "completed_epochs": 3000,
+      "elapsed_s": 8911.889179639,
+      "chunk_elapsed_s": 2894.805497242,
+      "val_solution_mse": 4.379536316934107e-11,
+      "val_residual_mse": 7.079745046212338e-06
+    },
+    {
+      "status": "complete",
+      "resumed": false,
+      "unit": "lap1_gan_rb_upstream_strict_seed1",
+      "hardware": "T4",
+      "wall_s": 13.936746143000164,
+      "completed_epochs": 3000,
+      "elapsed_s": 8798.689634593,
+      "chunk_elapsed_s": 6.080237082999702,
+      "val_solution_mse": 5.838912693434395e-05,
+      "val_residual_mse": 0.033760916441679
+    },
+    {
+      "status": "complete",
+      "resumed": false,
+      "unit": "lap1_gan_rb_upstream_strict_seed2",
+      "hardware": "T4",
+      "wall_s": 930.7735811860002,
+      "completed_epochs": 3000,
+      "elapsed_s": 10823.69929812,
+      "chunk_elapsed_s": 920.5653515709996,
+      "val_solution_mse": 0.0002257382293464616,
+      "val_residual_mse": 0.13706131279468536
+    }
+  ]
+}
