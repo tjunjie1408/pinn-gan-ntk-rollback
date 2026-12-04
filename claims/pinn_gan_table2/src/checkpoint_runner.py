@@ -5,6 +5,7 @@ from __future__ import annotations
 import copy
 import os
 import time
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable
 
@@ -42,8 +43,8 @@ def save_checkpoint_atomic(path: Path, payload: dict[str, Any]) -> None:
 
 
 def load_checkpoint(path: Path) -> dict[str, Any]:
-    """Load and validate an epoch checkpoint payload on CPU."""
-    payload = torch.load(path, map_location="cpu")
+    """Load an epoch checkpoint produced by this runner."""
+    payload = torch.load(path, map_location="cpu", weights_only=False)
     if not isinstance(payload, dict) or payload.get("schema") != CHECKPOINT_SCHEMA:
         raise RuntimeError(
             f"Unsupported checkpoint schema at {path}: {payload.get('schema')!r}"
@@ -87,6 +88,116 @@ def _save_arrays_fallback(
         np.save(dirname / mse_names.get(key, f"{key}_mse.npy"), np.asarray(values))
     for key, values in losses.items():
         np.save(dirname / loss_names.get(key, f"{key}_loss.npy"), np.asarray(values))
+
+
+@dataclass
+class _Sample:
+    coords: tuple[torch.Tensor, torch.Tensor]
+    inputs: torch.Tensor
+
+    @classmethod
+    def from_coords(cls, coords: tuple[torch.Tensor, torch.Tensor]) -> _Sample:
+        return cls(coords, torch.cat(coords, dim=1))
+
+
+@dataclass
+class _SamplingState:
+    inputs: torch.Tensor
+    residual: torch.Tensor
+    displacement: torch.Tensor
+    loss_gap: float = 0.0
+
+
+@dataclass
+class _History:
+    losses: dict[str, list[Any]]
+    mses: dict[str, list[float]]
+
+
+@dataclass
+class _ResidualEvaluation:
+    residual: torch.Tensor
+    real_input: torch.Tensor
+    fake_input: torch.Tensor
+    alignment: torch.Tensor
+    energy: torch.Tensor
+
+
+def _search_discriminator(
+    model: nn.Module,
+    optimizer: torch.optim.Optimizer,
+    evaluate: Callable[[], _ResidualEvaluation],
+    objective: Callable[[_ResidualEvaluation], torch.Tensor],
+    steps: int,
+    tolerance: float,
+    rollback: bool,
+    device: torch.device,
+) -> tuple[torch.Tensor, int]:
+    model.requires_grad_(True)
+    lowest_alignment = evaluate().alignment.item()
+    selected_step = 0
+    selected_weights = copy.deepcopy(model.state_dict())
+    loss_value = torch.zeros((), device=device)
+    for step in range(1, steps + 1):
+        loss = objective(evaluate())
+        optimizer.zero_grad()
+        loss.backward()
+        optimizer.step()
+        loss_value = loss.detach()
+        alignment = evaluate().alignment.item()
+        if alignment < lowest_alignment - tolerance:
+            lowest_alignment, selected_step = alignment, step
+            if rollback:
+                selected_weights = copy.deepcopy(model.state_dict())
+        if rollback:
+            # Discard the candidate weights, retaining Adam's updated moments.
+            model.load_state_dict(selected_weights)
+    return loss_value, selected_step
+
+
+def _search_generator(
+    model: nn.Module,
+    discriminator: nn.Module,
+    optimizer: torch.optim.Optimizer,
+    evaluate: Callable[[], _ResidualEvaluation],
+    objective: Callable[[torch.Tensor], torch.Tensor],
+    steps: int,
+    tolerance: float,
+    rollback: bool,
+    strict: bool,
+    device: torch.device,
+) -> tuple[torch.Tensor, int]:
+    discriminator.requires_grad_(False)
+    lowest_energy = evaluate().energy.item()
+    selected_step = 0
+    selected_weights = copy.deepcopy(model.state_dict())
+    loss_value = torch.zeros((), device=device)
+    for step in range(1, steps + 1):
+        candidate = evaluate()
+        optimizer.zero_grad()
+        loss = objective(candidate.fake_input)
+        loss.backward()
+        optimizer.step()
+        loss_value = loss.detach()
+        candidate_energy = evaluate().energy.item()
+        if candidate_energy < lowest_energy - tolerance:
+            lowest_energy, selected_step = candidate_energy, step
+            selected_weights = copy.deepcopy(model.state_dict())
+    if rollback and (strict or selected_step >= 2):
+        model.load_state_dict(selected_weights)
+    return loss_value, selected_step
+
+
+def _sample_mse(
+    model: nn.Module,
+    problem: Any,
+    sample: _Sample,
+    target: torch.Tensor | None = None,
+) -> float:
+    adjusted = problem.adjust(model(sample.inputs), *sample.coords)["pred"]
+    if target is None:
+        target = problem.get_solution(*sample.coords)
+    return nn.functional.mse_loss(adjusted, target).item()
 
 
 def run_checkpointed_training(
@@ -139,282 +250,183 @@ def run_checkpointed_training(
     out_dir.mkdir(parents=True, exist_ok=True)
     ckpt_path = out_dir / "last.ckpt"
 
-    x, y = problem.get_grid()
-    grid = torch.cat((x, y), 1)
-    soln = problem.get_solution(x, y)
-    device = x.device
-
-    grid_samp = grid
-    residuals = torch.zeros_like(x)
-    residuals_delta = torch.zeros_like(grid_samp)
-
-    real_label = 1
-    fake_label = -1 if wgan else 0
-    real_labels = torch.full((len(grid),), real_label, dtype=torch.float).reshape(-1, 1)
-    fake_labels = torch.full((len(grid),), fake_label, dtype=torch.float).reshape(-1, 1)
-
-    diff = 0.0
-    optiG = torch.optim.Adam(gen.parameters(), lr=g_lr, betas=tuple(g_betas))
-    optiD = torch.optim.Adam(disc.parameters(), lr=d_lr, betas=tuple(d_betas))
-    lr_scheduler_G = (
-        torch.optim.lr_scheduler.StepLR(optiG, step_size=step_size, gamma=gamma)
-        if lr_schedule
-        else None
-    )
-    lr_scheduler_D = (
-        torch.optim.lr_scheduler.StepLR(optiD, step_size=step_size, gamma=gamma)
-        if lr_schedule
-        else None
+    validation = _Sample.from_coords(problem.get_grid())
+    validation_target = problem.get_solution(*validation.coords)
+    device = validation.coords[0].device
+    sampling = _SamplingState(
+        validation.inputs,
+        torch.zeros_like(validation.coords[0]),
+        torch.zeros_like(validation.inputs),
     )
 
-    mse = nn.MSELoss()
-    bce = nn.BCELoss()
-    wass = lambda y_true, y_pred: torch.mean(y_true * y_pred)
-    criterion = wass if wgan else bce
+    label_shape = (len(validation.inputs), 1)
+    positive = torch.full(label_shape, 1, dtype=torch.float)
+    negative = torch.full(label_shape, -1 if wgan else 0, dtype=torch.float)
+    gen_opt = torch.optim.Adam(gen.parameters(), lr=g_lr, betas=tuple(g_betas))
+    disc_opt = torch.optim.Adam(disc.parameters(), lr=d_lr, betas=tuple(d_betas))
+    gen_lr = disc_lr = None
+    if lr_schedule:
+        gen_lr = torch.optim.lr_scheduler.StepLR(gen_opt, step_size=step_size, gamma=gamma)
+        disc_lr = torch.optim.lr_scheduler.StepLR(disc_opt, step_size=step_size, gamma=gamma)
 
-    losses: dict[str, list[Any]] = {
-        "G": [],
-        "D": [],
-        "rKr_gamma": [],
-        "residual_energy": [],
-        "best_G_step": [],
-        "best_D_step": [],
-    }
-    mses: dict[str, list[float]] = {"train": [], "val": []} if train_mse else {"val": []}
+    history = _History(
+        losses={key: [] for key in ("G", "D", "rKr_gamma", "residual_energy", "best_G_step", "best_D_step")},
+        mses={key: [] for key in (("train", "val") if train_mse else ("val",))},
+    )
     start_epoch = 0
     prior_elapsed_s = 0.0
 
     if resume and ckpt_path.is_file():
-        ckpt = load_checkpoint(ckpt_path)
-        gen.load_state_dict({k: v.to(device) for k, v in ckpt["G_state"].items()})
-        disc.load_state_dict({k: v.to(device) for k, v in ckpt["D_state"].items()})
-        optiG.load_state_dict(ckpt["optiG_state"])
-        optiD.load_state_dict(ckpt["optiD_state"])
-        if lr_scheduler_G is not None and ckpt.get("scheduler_G_state") is not None:
-            lr_scheduler_G.load_state_dict(ckpt["scheduler_G_state"])
-        if lr_scheduler_D is not None and ckpt.get("scheduler_D_state") is not None:
-            lr_scheduler_D.load_state_dict(ckpt["scheduler_D_state"])
-        diff = float(ckpt["diff"])
-        grid_samp = ckpt["grid_samp"].to(device)
-        residuals = ckpt["residuals"].to(device)
-        residuals_delta = ckpt["residuals_delta"].to(device)
-        losses = ckpt["losses"]
-        mses = ckpt["mses"]
-        start_epoch = int(ckpt["next_epoch"])
-        prior_elapsed_s = float(ckpt.get("cumulative_elapsed_s", 0.0))
-        if ckpt.get("np_rng_state") is not None:
-            np.random.set_state(ckpt["np_rng_state"])
-        if ckpt.get("torch_rng_state") is not None:
-            torch.set_rng_state(ckpt["torch_rng_state"].cpu())
-        if device.type == "cuda" and ckpt.get("cuda_rng_state") is not None:
-            torch.cuda.set_rng_state(ckpt["cuda_rng_state"].cpu(), device)
-
-    def _compute_gamma(fake_in: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
-        if compute_gamma_fn is not None:
-            return compute_gamma_fn(fake_in, disc, wgan=wgan, gan=gan, lsgan=lsgan)
-        m_name = "wgan" if wgan else ("gan" if gan else "lsgan")
-        return compute_adversarial_gamma(fake_in, disc, method=m_name)
-
-    def _compute_rkr(res_in: torch.Tensor, gamma_in: torch.Tensor) -> torch.Tensor:
-        if compute_rKr_gamma_fn is not None:
-            return compute_rKr_gamma_fn(gen, res_in, gamma_in)
-        gen.zero_grad(set_to_none=True)
-        return compute_ntk_directional_score(gen, res_in, gamma_in)
-
-    def _make_fixed_epoch_set() -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
-        xs_local, ys_local = problem.get_grid_sample(grid_samp, residuals, residuals_delta)
-        grid_samp_local = torch.cat((xs_local, ys_local), 1)
-        return xs_local, ys_local, grid_samp_local
-
-    def _evaluate_state(
-        grid_samp_local: torch.Tensor, xs_local: torch.Tensor, ys_local: torch.Tensor
-    ) -> dict[str, Any]:
-        pred_local = gen(grid_samp_local)
-        if hard:
-            residuals_local = problem.get_equation(pred_local, xs_local, ys_local)
-        else:
-            residuals_local = problem.get_equation_soft(pred_local, xs_local, ys_local)
-
-        if noise:
-            std = max(diff, 0.0)
-            real_local = torch.zeros_like(residuals_local) + torch.normal(
-                mean=0.0, std=std, size=residuals_local.shape, device=residuals_local.device
-            )
-            fake_local = residuals_local + torch.normal(
-                mean=0.0, std=std, size=residuals_local.shape, device=residuals_local.device
-            )
-        else:
-            real_local = torch.zeros_like(residuals_local)
-            fake_local = residuals_local
-
-        gamma_vec_local, _, _ = _compute_gamma(fake_local)
-        rkr_gamma_local = _compute_rkr(residuals_local, gamma_vec_local)
-        residual_vec_local = residuals_local.detach().reshape(-1)
-        residual_energy_local = 0.5 * torch.sum(residual_vec_local**2)
-        return {
-            "pred": pred_local,
-            "residuals": residuals_local,
-            "real": real_local,
-            "fake": fake_local,
-            "gamma_vec": gamma_vec_local,
-            "rKr_gamma": rkr_gamma_local,
-            "residual_energy": residual_energy_local,
-        }
-
-    def _persist_epoch(next_epoch: int, chunk_elapsed_s: float) -> None:
-        cuda_rng = (
-            torch.cuda.get_rng_state(device).cpu() if device.type == "cuda" else None
+        snapshot = load_checkpoint(ckpt_path)
+        for network, key in ((gen, "G_state"), (disc, "D_state")):
+            network.load_state_dict({name: value.to(device) for name, value in snapshot[key].items()})
+        gen_opt.load_state_dict(snapshot["optiG_state"])
+        disc_opt.load_state_dict(snapshot["optiD_state"])
+        for scheduler, key in ((gen_lr, "scheduler_G_state"), (disc_lr, "scheduler_D_state")):
+            if scheduler is not None and snapshot.get(key) is not None:
+                scheduler.load_state_dict(snapshot[key])
+        sampling = _SamplingState(
+            snapshot["grid_samp"].to(device),
+            snapshot["residuals"].to(device),
+            snapshot["residuals_delta"].to(device),
+            float(snapshot["diff"]),
         )
-        payload = {
+        history = _History(snapshot["losses"], snapshot["mses"])
+        start_epoch = int(snapshot["next_epoch"])
+        prior_elapsed_s = float(snapshot.get("cumulative_elapsed_s", 0.0))
+        if snapshot.get("np_rng_state") is not None:
+            np.random.set_state(snapshot["np_rng_state"])
+        if snapshot.get("torch_rng_state") is not None:
+            torch.set_rng_state(snapshot["torch_rng_state"].cpu())
+        if device.type == "cuda" and snapshot.get("cuda_rng_state") is not None:
+            torch.cuda.set_rng_state(snapshot["cuda_rng_state"].cpu(), device)
+
+    def adversarial_loss(prediction: torch.Tensor, label: torch.Tensor) -> torch.Tensor:
+        if wgan:
+            return torch.mean(label * prediction)
+        return nn.functional.binary_cross_entropy(prediction, label)
+
+    def discriminator_loss(observation: _ResidualEvaluation) -> torch.Tensor:
+        observed = observation.real_input
+        simulated = observation.fake_input.detach()
+        if wgan:
+            penalty = (
+                calc_gp_fn(disc, observed, simulated, gp, cuda=False)
+                if calc_gp_fn is not None
+                else _calc_gp_fallback(disc, observed, simulated, gp)
+            )
+        else:
+            penalty = torch.zeros(1, device=simulated.device)
+        loss_fn = adversarial_loss if (wgan or gan) else nn.functional.mse_loss
+        combined = loss_fn(disc(observed), positive) + loss_fn(disc(simulated), negative)
+        # Preserve the original precedence when callers select multiple objectives.
+        if lsgan:
+            return combined / 4.0 + penalty
+        if gan:
+            return combined / 2.0 + penalty
+        return -combined / 2.0 + omega * penalty
+
+    def generator_loss(simulated: torch.Tensor) -> torch.Tensor:
+        # Each selected objective consumes a discriminator forward, even if superseded.
+        loss = None
+        if wgan:
+            loss = -adversarial_loss(disc(simulated), positive)
+        if gan:
+            loss = adversarial_loss(disc(simulated), positive)
+        if lsgan:
+            loss = nn.functional.mse_loss(disc(simulated), positive) / 2.0
+        if loss is None:
+            raise ValueError("Generator training requires a WGAN, GAN, or LSGAN objective")
+        return loss
+
+    def evaluate_sample(sample: _Sample, loss_gap: float) -> _ResidualEvaluation:
+        equation = problem.get_equation if hard else problem.get_equation_soft
+        residual = equation(gen(sample.inputs), *sample.coords)
+        observed, simulated = torch.zeros_like(residual), residual
+        if noise:
+            noise_args = dict(mean=0.0, std=max(loss_gap, 0.0), size=residual.shape, device=residual.device)
+            observed = observed + torch.normal(**noise_args)
+            simulated = simulated + torch.normal(**noise_args)
+
+        if compute_gamma_fn is None:
+            name = "wgan" if wgan else ("gan" if gan else "lsgan")
+            weighting, _, _ = compute_adversarial_gamma(simulated, disc, method=name)
+        else:
+            weighting, _, _ = compute_gamma_fn(simulated, disc, wgan=wgan, gan=gan, lsgan=lsgan)
+        if compute_rKr_gamma_fn is None:
+            gen.zero_grad(set_to_none=True)
+            alignment = compute_ntk_directional_score(gen, residual, weighting)
+        else:
+            alignment = compute_rKr_gamma_fn(gen, residual, weighting)
+        energy_value = 0.5 * torch.sum(residual.detach().reshape(-1) ** 2)
+        return _ResidualEvaluation(residual, observed, simulated, alignment, energy_value)
+
+    def checkpoint_payload(next_epoch: int, elapsed: float) -> dict[str, Any]:
+        cuda_rng = torch.cuda.get_rng_state(device).cpu() if device.type == "cuda" else None
+        return {
             "schema": CHECKPOINT_SCHEMA,
             "next_epoch": int(next_epoch),
             "target_epochs": int(niters),
             "g_rollback_rule": g_rollback_rule,
-            "cumulative_elapsed_s": float(prior_elapsed_s + chunk_elapsed_s),
-            "diff": float(diff),
-            "grid_samp": grid_samp,
-            "residuals": residuals,
-            "residuals_delta": residuals_delta,
+            "cumulative_elapsed_s": float(elapsed),
+            "diff": sampling.loss_gap,
+            "grid_samp": sampling.inputs,
+            "residuals": sampling.residual,
+            "residuals_delta": sampling.displacement,
             "G_state": gen.state_dict(),
             "D_state": disc.state_dict(),
-            "optiG_state": optiG.state_dict(),
-            "optiD_state": optiD.state_dict(),
-            "scheduler_G_state": lr_scheduler_G.state_dict() if lr_scheduler_G else None,
-            "scheduler_D_state": lr_scheduler_D.state_dict() if lr_scheduler_D else None,
-            "losses": losses,
-            "mses": mses,
+            "optiG_state": gen_opt.state_dict(),
+            "optiD_state": disc_opt.state_dict(),
+            "scheduler_G_state": gen_lr.state_dict() if gen_lr is not None else None,
+            "scheduler_D_state": disc_lr.state_dict() if disc_lr is not None else None,
+            "losses": history.losses,
+            "mses": history.mses,
             "np_rng_state": np.random.get_state(),
             "torch_rng_state": torch.get_rng_state().cpu(),
             "cuda_rng_state": cuda_rng,
         }
-        save_checkpoint_atomic(ckpt_path, payload)
 
     chunk_start = time.perf_counter()
     next_epoch = start_epoch
     for epoch in range(start_epoch, niters):
-        xs_eval, ys_eval, eval_grid_samp = _make_fixed_epoch_set()
-        for p in disc.parameters():
-            p.requires_grad = True
+        sample = _Sample.from_coords(
+            problem.get_grid_sample(sampling.inputs, sampling.residual, sampling.displacement)
+        )
 
-        eval_init_D = _evaluate_state(eval_grid_samp, xs_eval, ys_eval)
-        best_D_score = eval_init_D["rKr_gamma"].item()
-        best_D_step = 0
-        best_D_state = copy.deepcopy(disc.state_dict())
+        def evaluate() -> _ResidualEvaluation:
+            return evaluate_sample(sample, sampling.loss_gap)
 
-        actual_D_iters = min(D_iters, search_D_steps)
-        d_loss = torch.tensor(0.0, device=grid.device)
-
-        for i in range(actual_D_iters):
-            eval_for_D = _evaluate_state(eval_grid_samp, xs_eval, ys_eval)
-            real = eval_for_D["real"]
-            fake = eval_for_D["fake"]
-
-            if wgan:
-                if calc_gp_fn is not None:
-                    norm_penalty = calc_gp_fn(disc, real, fake.detach(), gp, cuda=False)
-                else:
-                    norm_penalty = _calc_gp_fallback(disc, real, fake.detach(), gp)
-            else:
-                norm_penalty = torch.zeros(1, device=fake.device)
-
-            if wgan or gan:
-                real_loss = criterion(disc(real), real_labels)
-                fake_loss = criterion(disc(fake.detach()), fake_labels)
-            else:
-                real_loss = mse(disc(real), real_labels)
-                fake_loss = mse(disc(fake.detach()), fake_labels)
-
-            optiD.zero_grad()
-            if wgan:
-                d_loss = -(real_loss + fake_loss) / 2.0 + omega * norm_penalty
-            if gan:
-                d_loss = (real_loss + fake_loss) / 2.0 + norm_penalty
-            if lsgan:
-                d_loss = (real_loss + fake_loss) / 4.0 + norm_penalty
-            d_loss.backward()
-            optiD.step()
-
-            eval_after_D = _evaluate_state(eval_grid_samp, xs_eval, ys_eval)
-            score_after_D = eval_after_D["rKr_gamma"].item()
-            if ntk:
-                if score_after_D < best_D_score - tol_D:
-                    best_D_score = score_after_D
-                    best_D_step = i + 1
-                    best_D_state = copy.deepcopy(disc.state_dict())
-                disc.load_state_dict(best_D_state)
-            else:
-                if score_after_D < best_D_score - tol_D:
-                    best_D_score = score_after_D
-                    best_D_step = i + 1
-
-        for p in disc.parameters():
-            p.requires_grad = False
-
-        eval_init_G = _evaluate_state(eval_grid_samp, xs_eval, ys_eval)
-        best_G_energy = eval_init_G["residual_energy"].item()
-        best_G_step = 0
-        best_G_state = copy.deepcopy(gen.state_dict())
-
-        actual_G_iters = min(G_iters, search_G_steps)
-        g_loss = torch.tensor(0.0, device=grid.device)
-
-        for i in range(actual_G_iters):
-            eval_for_G = _evaluate_state(eval_grid_samp, xs_eval, ys_eval)
-            fake = eval_for_G["fake"]
-
-            optiG.zero_grad()
-            if wgan:
-                g_loss = -criterion(disc(fake), real_labels)
-            if gan:
-                g_loss = criterion(disc(fake), real_labels)
-            if lsgan:
-                g_loss = mse(disc(fake), real_labels) / 2.0
-            g_loss.backward()
-            optiG.step()
-
-            eval_after_G = _evaluate_state(eval_grid_samp, xs_eval, ys_eval)
-            energy_after_G = eval_after_G["residual_energy"].item()
-            if energy_after_G < best_G_energy - tol_G:
-                best_G_energy = energy_after_G
-                best_G_step = i + 1
-                best_G_state = copy.deepcopy(gen.state_dict())
-
-        if energy:
-            if g_rollback_rule == "strict":
-                gen.load_state_dict(best_G_state)
-            elif best_G_step > 1:
-                gen.load_state_dict(best_G_state)
-
-        eval_final = _evaluate_state(eval_grid_samp, xs_eval, ys_eval)
-        residuals = eval_final["residuals"].detach()
-        final_rkr = eval_final["rKr_gamma"]
-        final_energy = eval_final["residual_energy"]
-        grid_samp = eval_grid_samp.detach()
-        residuals_delta = torch.zeros_like(grid_samp)
-
+        disc_loss, disc_step = _search_discriminator(
+            disc, disc_opt, evaluate, discriminator_loss, min(D_iters, search_D_steps),
+            tol_D, ntk, device,
+        )
+        gen_loss, gen_step = _search_generator(
+            gen, disc, gen_opt, evaluate, generator_loss, min(G_iters, search_G_steps),
+            tol_G, energy, g_rollback_rule == "strict", device,
+        )
+        final = evaluate()
+        sampling.inputs = sample.inputs.detach()
+        sampling.residual = final.residual.detach()
+        sampling.displacement = torch.zeros_like(sampling.inputs)
         if noise:
-            diff = g_loss.item() - d_loss.item()
+            sampling.loss_gap = gen_loss.item() - disc_loss.item()
 
-        losses["G"].append(g_loss.item())
-        losses["D"].append(d_loss.item())
-        losses["rKr_gamma"].append(final_rkr.item())
-        losses["residual_energy"].append(final_energy.item())
-        losses["best_G_step"].append(best_G_step)
-        losses["best_D_step"].append(best_D_step)
+        for key, value in (
+            ("G", gen_loss.item()),
+            ("D", disc_loss.item()),
+            ("rKr_gamma", final.alignment.item()),
+            ("residual_energy", final.energy.item()),
+            ("best_G_step", gen_step),
+            ("best_D_step", disc_step),
+        ):
+            history.losses[key].append(value)
 
-        if lr_scheduler_G is not None and lr_scheduler_D is not None:
-            lr_scheduler_G.step()
-            lr_scheduler_D.step()
-
+        if gen_lr is not None and disc_lr is not None:
+            gen_lr.step()
+            disc_lr.step()
         if train_mse:
-            pred_train = gen(eval_grid_samp)
-            pred_train_adj = problem.adjust(pred_train, xs_eval, ys_eval)["pred"]
-            sol_train = problem.get_solution(xs_eval, ys_eval)
-            mses["train"].append(mse(pred_train_adj, sol_train).item())
-
-        val_pred = gen(grid)
-        val_pred_adj = problem.adjust(val_pred, x, y)["pred"]
-        mses["val"].append(mse(val_pred_adj, soln).item())
+            history.mses["train"].append(_sample_mse(gen, problem, sample))
+        history.mses["val"].append(_sample_mse(gen, problem, validation, validation_target))
 
         next_epoch = epoch + 1
         chunk_elapsed_s = time.perf_counter() - chunk_start
@@ -425,7 +437,10 @@ def run_checkpointed_training(
         is_final = next_epoch >= niters
 
         if hit_stop_epoch or hit_time_cap or is_periodic or is_final:
-            _persist_epoch(next_epoch, chunk_elapsed_s)
+            save_checkpoint_atomic(
+                ckpt_path,
+                checkpoint_payload(next_epoch, prior_elapsed_s + chunk_elapsed_s),
+            )
 
         if not is_final and (hit_stop_epoch or hit_time_cap):
             return {
@@ -435,9 +450,9 @@ def run_checkpointed_training(
                 "chunk_elapsed_s": float(chunk_elapsed_s),
                 "cumulative_elapsed_s": float(prior_elapsed_s + chunk_elapsed_s),
                 "checkpoint_path": str(ckpt_path),
-                "mses": mses,
+                "mses": history.mses,
                 "model": gen,
-                "losses": losses,
+                "losses": history.losses,
             }
 
     total_chunk_elapsed_s = time.perf_counter() - chunk_start
@@ -445,18 +460,16 @@ def run_checkpointed_training(
 
     if config is not None and write_config_fn is not None:
         write_config_fn(config, str(out_dir / "config.yaml"))
-    torch.save(
-        {
-            "generator_state_dict": _to_cpu_tree(gen.state_dict()),
-            "config": config,
-            "torch_version": str(torch.__version__),
-        },
-        out_dir / "generator_final.pt",
-    )
+    final_generator = {
+        "generator_state_dict": _to_cpu_tree(gen.state_dict()),
+        "torch_version": str(torch.__version__),
+        "config": config,
+    }
+    torch.save(final_generator, out_dir / "generator_final.pt")
     if save_arrays_fn is not None:
-        save_arrays_fn(mses, losses, str(out_dir))
+        save_arrays_fn(history.mses, history.losses, str(out_dir))
     else:
-        _save_arrays_fallback(mses, losses, out_dir)
+        _save_arrays_fallback(history.mses, history.losses, out_dir)
 
     return {
         "status": "complete",
@@ -465,7 +478,7 @@ def run_checkpointed_training(
         "chunk_elapsed_s": float(total_chunk_elapsed_s),
         "cumulative_elapsed_s": cumulative_elapsed_s,
         "checkpoint_path": str(ckpt_path),
-        "mses": mses,
+        "mses": history.mses,
         "model": gen,
-        "losses": losses,
+        "losses": history.losses,
     }

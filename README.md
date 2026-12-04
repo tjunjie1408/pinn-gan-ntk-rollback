@@ -1,3 +1,13 @@
+---
+title: NeurIPS26 repro 2605.15959
+emoji: 🔬
+colorFrom: blue
+colorTo: indigo
+sdk: static
+license: apache-2.0
+tags: [neurips2026-repro, paper-2605.15959]
+---
+
 # PINN-GAN + NTK Rollback (`arXiv:2605.15959v2`)
 
 Independent reproduction and code-level audit of *When and Why Adversarial Training Improves PINNs: A Neural Tangent Kernel Perspective* ([arXiv:2605.15959v2](https://arxiv.org/abs/2605.15959v2)), focused on **Table 2, page 9** with multi-seed GPU evaluation on Laplace (`lap1`) and Klein-Gordon (`kle`).
@@ -26,6 +36,10 @@ Across `12` matched `20/20` no-RB fits (`ap-FyY1KaRlPt5EhhUvQKdxEb`, `$23.00`) a
 | `kle / LSGAN` | `5.28e-3` | **`3.77e-4`** | `1.18e-3` | `1.82e-2` | `20/20` beats `RB` by `3.12x` & avoids `s2` collapse; `strict` freezes `98.8%`. |
 | `kle / GAN` | `1.55e-2` | `1.22e-6` | **`9.57e-10`** | — | Only arm requiring rollback (rescues `s1` `1.65e-2` collapse). |
 
+[Appendix H.3.3](https://arxiv.org/html/2605.15959v2#A8.SS3.SSS3) (pp. 68–70, Figs. 10–11) reports matched 20:20 comparisons. The bundled final validation MSE is 2.07e-8 without rollback and 4.75e-10 with rollback for kle/GAN, consistent with our matched-budget finding. For lap2/LSGAN it is 3.96e-5 without rollback and 1.93e-12 with rollback. The Laplace case uses the boundary conditions in Appendix H.3.1, a distinct configuration from our lap1 sweep. H.3.3 omits lap1 and kle/LSGAN.
+
+Total Modal billing across the six apps was **$60.26563195**. [Itemized billing](claims/pinn_gan_table2/logs/billing_summary.json)
+
 - **Reports, Results & Figures:**
   - [Full Audit Report (`PAPER_REPORT.md`)](PAPER_REPORT.md) · [Reading & Audit Notes (`NOTES.md`)](NOTES.md) · [Results JSON](claims/pinn_gan_table2/results.json)
   - [MSE Comparison Figure](figures/pinn_gan_table2_mse_comparison.png) ([Per-Fit CSV](figures/pinn_gan_table2_per_fit.csv), [Summary CSV](figures/pinn_gan_table2_summary.csv))
@@ -41,11 +55,20 @@ Across `12` matched `20/20` no-RB fits (`ap-FyY1KaRlPt5EhhUvQKdxEb`, `$23.00`) a
 
 ```bash
 # 1. Setup once with network access
+python -m pip install --extra-index-url https://download.pytorch.org/whl/cpu 'torch==2.1.2+cpu'
 python -m pip install -r env/requirements.txt
 bash data/fetch.sh
 
-# 2. Run offline unit suite, self-checks, and reproducible plotting
+# 2. Run offline unit tests and self-checks
 python -m pytest -v tests
 bash claims/pinn_gan_table2/run.sh --mode self_check
-python plot_pinn_gan_table2.py
+```
+
+The plotting script reads its CSV inputs and writes PNGs in the same directory. Copy the tracked CSVs to an output directory before rendering.
+
+```bash
+out_dir=outputs/replotted-figures
+mkdir -p "$out_dir"
+cp figures/*.csv "$out_dir/"
+python plot_pinn_gan_table2.py --figures-dir "$out_dir"
 ```

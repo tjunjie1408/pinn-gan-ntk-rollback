@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PINN-GAN + NTK Rollback reproduction logbook</title>
+<script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/js-yaml@4.1.0/dist/js-yaml.min.js"></script>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 860px; margin: 0 auto; padding: 24px 16px; line-height: 1.55; }
+  table { border-collapse: collapse; width: 100%; margin: 12px 0; }
+  td, th { border: 1px solid #ccc; padding: 6px 8px; text-align: left; vertical-align: top; }
+  .claim { border: 1px solid #ccc; border-radius: 8px; padding: 12px 16px; margin: 16px 0; }
+  img { max-width: 100%; }
+  code { background: rgba(127,127,127,.15); padding: 1px 4px; border-radius: 4px; }
+</style>
+</head>
+<body>
+<div id="readme">Loading logbook...</div>
+<h2>Claims</h2>
+<div id="claims"></div>
+<script>
+async function txt(p) { const r = await fetch(p); if (!r.ok) throw new Error(p); return r.text(); }
+async function resolveAsset(dir, rel) {
+  if (rel.startsWith("claims/")) return rel;
+  const inClaim = `${dir}/${rel}`;
+  try {
+    const r = await fetch(inClaim, { method: "HEAD" });
+    if (r.ok) return inClaim;
+  } catch (e) {}
+  return rel;
+}
+(async () => {
+  try {
+    const md = (await txt("README.md")).replace(/^---[\s\S]*?---\s*/, "");
+    document.getElementById("readme").innerHTML = marked.parse(md);
+  } catch (e) { document.getElementById("readme").textContent = "README.md not found"; }
+  try {
+    const m = jsyaml.load(await txt("submission.yaml"));
+    const box = document.getElementById("claims");
+    for (const c of m.claims || []) {
+      const dir = c.entrypoint.replace(/\/run\.sh$/, "");
+      const div = document.createElement("div"); div.className = "claim";
+      div.innerHTML = `<h3>${c.id} · ${c.anchor}</h3><p><b>${c.verdict}</b> (scale: ${c.scale}, confidence ${c.confidence})</p><p>${c.justification || ""}</p>`;
+      try {
+        const res = JSON.parse(await txt(`${dir}/results.json`));
+        let rows = (res.quantities || []).map(q => `<tr><td><code>${q.key}</code></td><td>${q.paper_value} ${q.unit || ""}</td><td>${(q.measured || []).join(", ")}</td></tr>`).join("");
+        if (rows) div.innerHTML += `<table><tr><th>Quantity</th><th>Paper</th><th>Measured (per run)</th></tr>${rows}</table>`;
+        if (res.figure && res.figure.plot) {
+          const src = await resolveAsset(dir, res.figure.plot);
+          div.innerHTML += `<img src="${src}" alt="${res.figure.anchor}">`;
+        }
+      } catch (e) { div.innerHTML += "<p><i>results.json not found yet</i></p>"; }
+      box.appendChild(div);
+    }
+  } catch (e) { document.getElementById("claims").textContent = "submission.yaml not found or invalid"; }
+})();
+</script>
+</body>
+</html>

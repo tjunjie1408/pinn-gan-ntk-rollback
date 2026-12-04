@@ -3,7 +3,7 @@
   "claim_id": "2605.15959/claim-table2-ntk-rollback",
   "upstream_revision": "081527f087b8228c4d2ebc8d17f5775f5f9911c6",
   "verdict": "inconclusive",
-  "verdict_reason": "Mixed multi-seed outcomes: tested PDEs are reduced-scale, one arm fails multi-seed stability (overlaps no-RB spread), and the 20x inner-step confounder remains unisolated under upstream --disable-rollback.",
+  "verdict_reason": "Mixed multi-seed outcomes over two PDEs: kle/LSGAN fails stability, and the primary sweep compares unequal inner-step budgets. The matched 20:20 C1 controls showed a clear rollback benefit for kle/GAN. Appendix H.3.3 agrees on kle/GAN and also reports lap2/LSGAN, a distinct Laplace configuration from lap1. The appendix omits lap1 and kle/LSGAN.",
   "scale": "reduced",
   "run_id": "pinn-gan-sweep-t4-v1",
   "modal_app_id": "ap-HQrRSNW8RpmCxtHhS8L3tX",
@@ -47,6 +47,7 @@
       ],
       "unit": "MSE",
       "direction": "lower_is_better",
+      "tolerance": {"rel": 0.5},
       "mean": 3.884280706338098e-08,
       "sample_sd": 3.532051114199806e-08,
       "geom_mean": 1.2342860532891582e-08
@@ -61,6 +62,7 @@
       ],
       "unit": "MSE",
       "direction": "lower_is_better",
+      "tolerance": {"rel": 0.5},
       "mean": 4.326009168942324e-12,
       "sample_sd": 3.2842895825034274e-13,
       "geom_mean": 4.3179149817079e-12
@@ -75,6 +77,7 @@
       ],
       "unit": "MSE",
       "direction": "lower_is_better",
+      "tolerance": {"rel": 0.5},
       "mean": 0.00021206033337269523,
       "sample_sd": 0.0002898752967587721,
       "geom_mean": 7.189759299782823e-05
@@ -89,6 +92,7 @@
       ],
       "unit": "MSE",
       "direction": "lower_is_better",
+      "tolerance": {"rel": 0.5},
       "mean": 1.3667816589161644e-11,
       "sample_sd": 1.0187083393892164e-11,
       "geom_mean": 1.0046785218438724e-11
@@ -103,6 +107,7 @@
       ],
       "unit": "MSE",
       "direction": "lower_is_better",
+      "tolerance": {"rel": 0.5},
       "mean": 0.009830066895422837,
       "sample_sd": 0.012342012748361931,
       "geom_mean": 0.005275930527755967
@@ -117,6 +122,7 @@
       ],
       "unit": "MSE",
       "direction": "lower_is_better",
+      "tolerance": {"rel": 0.5},
       "mean": 0.0021651462593581527,
       "sample_sd": 0.0018836650483473583,
       "geom_mean": 0.0011769567827462028
@@ -131,6 +137,7 @@
       ],
       "unit": "MSE",
       "direction": "lower_is_better",
+      "tolerance": {"rel": 0.5},
       "mean": 0.015492631122469902,
       "sample_sd": 0.0008948539825872417,
       "geom_mean": 0.015475757527240846
@@ -145,6 +152,7 @@
       ],
       "unit": "MSE",
       "direction": "lower_is_better",
+      "tolerance": {"rel": 0.5},
       "mean": 1.4396876468758535e-09,
       "sample_sd": 1.1234021659006114e-09,
       "geom_mean": 9.57046312801652e-10

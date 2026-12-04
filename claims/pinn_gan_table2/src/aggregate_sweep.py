@@ -166,8 +166,9 @@ def determine_overall_verdict(
         return (
             "inconclusive",
             "Mixed multi-seed outcomes: tested PDEs are reduced-scale, one arm fails "
-            "multi-seed stability (overlaps no-RB spread), and the 20x inner-step "
-            "confounder remains unisolated under upstream --disable-rollback.",
+            "multi-seed stability (overlaps no-RB spread). The primary sweep compares "
+            "unequal inner-step budgets. Appendix H.3.3 reports matched 20:20 controls "
+            "for kle/GAN and the distinct lap2/LSGAN configuration. It omits lap1 and kle/LSGAN.",
         )
     if scale != "full" or ablation_mode != "matched_20_20_norb":
         return (
@@ -499,6 +500,7 @@ def aggregate_sweep(
                         "measured": measured,
                         "unit": "MSE",
                         "direction": "lower_is_better",
+                        "tolerance": {"rel": 0.5},
                         "mean": statistics.fmean(measured),
                         "sample_sd": statistics.stdev(measured) if len(measured) >= 2 else 0.0,
                         "geom_mean": math.exp(statistics.fmean(math.log(v) for v in measured)),

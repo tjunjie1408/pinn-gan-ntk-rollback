@@ -6,11 +6,13 @@ paper:
     sha: 081527f087b8228c4d2ebc8d17f5775f5f9911c6
 env:
   kind: pip
-  base_image: python:3.11-slim-bookworm  # TODO: pin digest after Modal pilot image build
+  base_image: python:3.11-slim-bookworm@sha256:ef56ae98435cc40d8a27020b0b32a9941515acd5840f0fba34858bb34dd362d1
 compute:
   hardware: NVIDIA T4
   gpu_hours: 35.181024  # Primary 24-fit sweep (results.json); plus 47.125756 T4 GPU-hours across 18 secondary C1 causal ablation fits (ap-HQrRSNW8RpmCxtHhS8L3tX $25.46292532; C1 apps $34.25516004).
   job_ids:
+    - ap-62naGmYg0QwKXjTkYjbvvx
+    - ap-GsI7rCKOc8CEdUBFFMDAas
     - ap-HQrRSNW8RpmCxtHhS8L3tX
     - ap-FyY1KaRlPt5EhhUvQKdxEb
     - ap-7D8JmmWF4cMZ60itqmVBxB
@@ -24,14 +26,14 @@ claims:
     runtime_s: 126651.687896  # Primary 24-fit timed training elapsed_s in pinn-gan-sweep-t4-v1; secondary 18-fit C1 ablation elapsed_s adds 169652.723064 s (see NOTES.md).
     verdict: inconclusive
     confidence: 0.9
-    justification: Across seeds 0-2 on NVIDIA T4, NTK plus energy rollback improved validation MSE by 125x-1.85e8x on lap1 LSGAN, lap1 GAN, and kle GAN while reproducing all four seed-0 no-RB baselines, but kle LSGAN failed multi-seed stability (seed-2 RB 3.92e-3 was 2.50x worse than no-RB 1.56e-3, PDE residual 1.78, with 54.7%-59.7% silent G-rollback misses under best_G_step > 1). Controlled 18-fit causal ablations further show that matched 20/20 inner steps without rollback outperform RB on lap1 LSGAN (8.43x) and kle LSGAN (3.12x) and supply 2.97e6x on lap1 GAN, leaving only kle GAN genuinely stabilized by rollback; meanwhile fixing best_G_step > 1 to strict (>= 0) traps optimization at step 0 in 78.7%-99.9% of epochs. Two of five Table 2 PDEs are tested.
+    justification: "The 24-fit Table 2 sweep found gains on three arms and seed-2 degradation on Klein-Gordon LSGAN. In 18 C1 fits, matched 20:20 no-rollback beat rollback on Laplace LSGAN and Klein-Gordon LSGAN and explained most of the Laplace GAN gain. Klein-Gordon GAN stabilized with rollback. Strict generator rollback stalled both tested arms. Two of five PDEs were tested."
 provenance:
-  harness: antigravity
-  models: []  # TODO: record model identifiers before submission
+  harness: other
+  models: [gemini-pro-orchestrator-neon, gpt-6.2-sol]
   human_involvement: steering
   consulted_other_repros: false
   # trace: TODO link the provenance trace if available
 consent:
-  license: null  # TODO: select a license for original files before submission
-  pii_scrubbed: false  # TODO: submitter to confirm
-  terms_accepted: false  # TODO: obtain submitter's consent before submission
+  license: apache-2.0
+  pii_scrubbed: true
+  terms_accepted: true

@@ -12,7 +12,7 @@ UPSTREAM_REPO_URL = "https://github.com/realcrane/PINN-GAN"
 UPSTREAM_PINNED_SHA = "081527f087b8228c4d2ebc8d17f5775f5f9911c6"
 
 # Published Table 2 entries (validation MSE, training MSE) from arXiv:2605.15959v2, page 9.
-# Upstream mapping note: Table 2 "Laplace" matches lap1_* configs / runs (lap2 is Appendix H.3.3).
+# Upstream mapping note: Table 2 "Laplace" matches lap1_* configs / runs (lap2 is Appendix H.3.1 and the H.3.3 Laplace control).
 TABLE2_PUBLISHED: dict[str, dict[str, object]] = {
     "pos": {
         "display_name": "Poisson",

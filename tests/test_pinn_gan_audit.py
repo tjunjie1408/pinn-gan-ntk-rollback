@@ -7,6 +7,7 @@ import json
 import math
 import re
 import sys
+from decimal import Decimal
 from pathlib import Path
 
 import pytest
@@ -306,6 +307,29 @@ def test_checkpoint_runner_exact_resume_parity_and_strict_rule(tmp_path: Path) -
     )
     assert res_strict["status"] == "complete"
     assert len(res_strict["losses"]["residual_energy"]) == 3
+
+
+def test_billing_summary_reconciles_app_costs() -> None:
+    path = SRC_DIR.parent / "logs" / "billing_summary.json"
+    billing = json.loads(path.read_text(encoding="utf-8"))
+    apps = billing["apps"]
+    assert len({app["app_id"] for app in apps}) == len(apps) == 6
+    assert sum(Decimal(app["cost_usd"]) for app in apps) == Decimal(billing["total_usd"])
+    assert Decimal(billing["total_usd"]) == Decimal("60.26563195")
+    c1_costs = [Decimal(app["cost_usd"]) for app in apps if app["stage"].startswith("c1_")]
+    assert len(c1_costs) == 3
+    assert sum(c1_costs) == Decimal(billing["c1_subtotal_usd"]) == Decimal("34.25516004")
+
+
+def test_results_quantities_declare_tolerances() -> None:
+    path = SRC_DIR.parent / "results.json"
+    quantities = json.loads(path.read_text(encoding="utf-8"))["quantities"]
+    assert len(quantities) == 8
+    for quantity in quantities:
+        tolerance = quantity["tolerance"]
+        assert set(tolerance) in ({"abs"}, {"rel"})
+        amount, = tolerance.values()
+        assert type(amount) in (int, float) and math.isfinite(amount) and amount > 0
 
 
 def test_results_json_matches_committed_csvs() -> None:

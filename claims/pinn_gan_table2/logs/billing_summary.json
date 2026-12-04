@@ -1,0 +1,13 @@
+{
+  "currency": "USD",
+  "apps": [
+    {"app_id": "ap-62naGmYg0QwKXjTkYjbvvx", "stage": "pilot", "cost_usd": "0.32939275"},
+    {"app_id": "ap-GsI7rCKOc8CEdUBFFMDAas", "stage": "benchmark", "cost_usd": "0.21815384"},
+    {"app_id": "ap-HQrRSNW8RpmCxtHhS8L3tX", "stage": "primary_sweep", "cost_usd": "25.46292532"},
+    {"app_id": "ap-FyY1KaRlPt5EhhUvQKdxEb", "stage": "c1_matched_20_20_norb", "cost_usd": "22.99769304"},
+    {"app_id": "ap-7D8JmmWF4cMZ60itqmVBxB", "stage": "c1_strict_kle_lsgan", "cost_usd": "5.29974584"},
+    {"app_id": "ap-wLYCViyyxmWeP8kkpEjlQE", "stage": "c1_strict_lap1_gan", "cost_usd": "5.95772116"}
+  ],
+  "c1_subtotal_usd": "34.25516004",
+  "total_usd": "60.26563195"
+}
