@@ -28,8 +28,8 @@ claims:
     confidence: 0.9
     justification: "The 24-fit Table 2 sweep found gains on three arms and seed-2 degradation on Klein-Gordon LSGAN. In 18 C1 fits, matched 20:20 no-rollback beat rollback on Laplace LSGAN and Klein-Gordon LSGAN and explained most of the Laplace GAN gain. Klein-Gordon GAN stabilized with rollback. Strict generator rollback stalled both tested arms. Two of five PDEs were tested."
 provenance:
-  harness: other
-  models: [gemini-pro-orchestrator-neon, gpt-6.2-sol]
+  harness: codex
+  models: [gpt-6.2-sol]
   human_involvement: steering
   consulted_other_repros: false
   # trace: TODO link the provenance trace if available
