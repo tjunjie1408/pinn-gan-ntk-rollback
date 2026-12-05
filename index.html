@@ -3,58 +3,323 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PINN-GAN + NTK Rollback reproduction logbook</title>
-<script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/js-yaml@4.1.0/dist/js-yaml.min.js"></script>
+<title>PINN-GAN + NTK Rollback Reproduction (arXiv:2605.15959)</title>
 <style>
-  body { font-family: system-ui, sans-serif; max-width: 860px; margin: 0 auto; padding: 24px 16px; line-height: 1.55; }
-  table { border-collapse: collapse; width: 100%; margin: 12px 0; }
-  td, th { border: 1px solid #ccc; padding: 6px 8px; text-align: left; vertical-align: top; }
-  .claim { border: 1px solid #ccc; border-radius: 8px; padding: 12px 16px; margin: 16px 0; }
-  img { max-width: 100%; }
-  code { background: rgba(127,127,127,.15); padding: 1px 4px; border-radius: 4px; }
+  :root {
+    color-scheme: light dark;
+    --bg: #ffffff;
+    --fg: #1f2328;
+    --muted: #59636e;
+    --bd: #d0d7de;
+    --surface: #f6f8fa;
+    --link: #0969da;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0d1117;
+      --fg: #e6edf3;
+      --muted: #9198a1;
+      --bd: #30363d;
+      --surface: #161b22;
+      --link: #58a6ff;
+    }
+  }
+  html, body { background: var(--bg); color: var(--fg); margin: 0; }
+  body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; max-width: 900px; margin: 0 auto; padding: 24px 16px; line-height: 1.55; }
+  a { color: var(--link); }
+  table { border-collapse: collapse; width: 100%; margin: 8px 0 16px; }
+  td, th { border: 1px solid var(--bd); padding: 6px 8px; text-align: left; vertical-align: top; font-variant-numeric: tabular-nums; }
+  th { background: var(--surface); }
+  .claim { border: 1px solid var(--bd); background: var(--surface); border-radius: 8px; padding: 14px 16px; margin: 16px 0; }
+  .claim-meta { color: var(--muted); font-size: 0.92em; margin-top: 4px; }
+  .table-scroll { overflow-x: auto; }
+  img { max-width: 100%; height: auto; background: #ffffff; border: 1px solid var(--bd); border-radius: 6px; display: block; }
+  figure { margin: 16px 0; }
+  figcaption { color: var(--muted); font-size: 0.9em; margin-top: 6px; }
+  code { overflow-wrap: anywhere; background: var(--surface); border: 1px solid var(--bd); padding: 1px 4px; border-radius: 4px; font-size: 0.92em; }
+  pre { overflow-x: auto; background: var(--surface); border: 1px solid var(--bd); padding: 10px 12px; border-radius: 6px; }
+  pre code { background: none; border: none; padding: 0; overflow-wrap: normal; }
+  nav { display: flex; flex-wrap: wrap; gap: 12px; padding-bottom: 12px; margin-bottom: 12px; border-bottom: 1px solid var(--bd); }
 </style>
 </head>
 <body>
-<div id="readme">Loading logbook...</div>
-<h2>Claims</h2>
-<div id="claims"></div>
+<nav aria-label="Evidence">
+  <a href="PAPER_REPORT.md">Paper report</a>
+  <a href="NOTES.md">Audit notes</a>
+  <a href="figures/pinn_gan_table2_summary.csv">Table 2 summary CSV</a>
+  <a href="figures/pinn_gan_causal_ablation_summary.csv">Causal ablation CSV</a>
+</nav>
+<main>
+  <div id="readme">Loading logbook…</div>
+  <h2>Claims</h2>
+  <div id="claims" aria-live="polite"></div>
+  <figure>
+    <img src="figures/pinn_gan_table2_mse_comparison.png" alt="Table 2 validation solution MSE across Laplace and Klein-Gordon fits">
+    <figcaption>24-fit Table 2 validation solution MSE comparison on Laplace (lap1) and Klein-Gordon (kle).</figcaption>
+  </figure>
+  <figure>
+    <img src="figures/pinn_gan_rollback_diagnostics.png" alt="Generator rollback triggers, inner steps, and failure trajectories" loading="lazy">
+    <figcaption>Rollback diagnostics showing >1 step behavior and kle/LSGAN seed-2 divergence.</figcaption>
+  </figure>
+  <figure>
+    <img src="figures/pinn_gan_causal_ablation.png" alt="Causal ablation separating 20x step budget from rollback rules" loading="lazy">
+    <figcaption>42-fit causal ablation isolating matched 20:20 inner-step budgets versus strict vs upstream rollback.</figcaption>
+  </figure>
+</main>
 <script>
-async function txt(p) { const r = await fetch(p); if (!r.ok) throw new Error(p); return r.text(); }
-async function resolveAsset(dir, rel) {
-  if (rel.startsWith("claims/")) return rel;
-  const inClaim = `${dir}/${rel}`;
-  try {
-    const r = await fetch(inClaim, { method: "HEAD" });
-    if (r.ok) return inClaim;
-  } catch (e) {}
-  return rel;
+const LIST_ITEM = /^(\s*)([-*+]|\d+[.)])\s+(.*)$/;
+const FENCE = /^\s*(`{3,}|~{3,})\s*([\w+-]*)/;
+const HEADING = /^(#{1,6})\s+(.+?)(?:\s+#+)?\s*$/;
+const INLINE = /`([^`]+)`|\*\*(.+?)\*\*|\[([^\]]+)\]\(([^()\s]+)\)|\*(?!\s)([^*]+?)\*|_(?!\s)([^_]+?)_(?!\w)/g;
+
+function isRenderedHtml(text, contentType = "") {
+  return /text\/html/i.test(contentType)
+    || /^\s*<(?:!doctype|head\b|html\b|div\b[^>]*class=["'][^"']*container)/i.test(text);
 }
-(async () => {
-  try {
-    const md = (await txt("README.md")).replace(/^---[\s\S]*?---\s*/, "");
-    document.getElementById("readme").innerHTML = marked.parse(md);
-  } catch (e) { document.getElementById("readme").textContent = "README.md not found"; }
-  try {
-    const m = jsyaml.load(await txt("submission.yaml"));
-    const box = document.getElementById("claims");
-    for (const c of m.claims || []) {
-      const dir = c.entrypoint.replace(/\/run\.sh$/, "");
-      const div = document.createElement("div"); div.className = "claim";
-      div.innerHTML = `<h3>${c.id} · ${c.anchor}</h3><p><b>${c.verdict}</b> (scale: ${c.scale}, confidence ${c.confidence})</p><p>${c.justification || ""}</p>`;
-      try {
-        const res = JSON.parse(await txt(`${dir}/results.json`));
-        let rows = (res.quantities || []).map(q => `<tr><td><code>${q.key}</code></td><td>${q.paper_value} ${q.unit || ""}</td><td>${(q.measured || []).join(", ")}</td></tr>`).join("");
-        if (rows) div.innerHTML += `<table><tr><th>Quantity</th><th>Paper</th><th>Measured (per run)</th></tr>${rows}</table>`;
-        if (res.figure && res.figure.plot) {
-          const src = await resolveAsset(dir, res.figure.plot);
-          div.innerHTML += `<img src="${src}" alt="${res.figure.anchor}">`;
-        }
-      } catch (e) { div.innerHTML += "<p><i>results.json not found yet</i></p>"; }
-      box.appendChild(div);
+function indentOf(line) { return line.match(/^\s*/)[0].replace(/\t/g, "    ").length; }
+function isBlockStart(line) { return FENCE.test(line) || HEADING.test(line) || LIST_ITEM.test(line); }
+
+function parseList(lines, start, indent) {
+  const ordered = /\d/.test(lines[start].match(LIST_ITEM)[2]);
+  const list = { type: "list", ordered, start: ordered ? parseInt(lines[start].trim(), 10) : 1, items: [] };
+  let i = start;
+  while (i < lines.length) {
+    const line = lines[i];
+    if (!line.trim()) {
+      let next = i + 1;
+      while (next < lines.length && !lines[next].trim()) next++;
+      if (next < lines.length && LIST_ITEM.test(lines[next]) && indentOf(lines[next]) >= indent) { i = next; continue; }
+      break;
     }
-  } catch (e) { document.getElementById("claims").textContent = "submission.yaml not found or invalid"; }
-})();
+    const item = line.match(LIST_ITEM);
+    const depth = indentOf(line);
+    const last = list.items[list.items.length - 1];
+    if (item && depth === indent) { list.items.push({ text: item[3].trim(), children: [] }); i++; }
+    else if (item && depth > indent && last) { const [child, next] = parseList(lines, i, depth); last.children.push(child); i = next; }
+    else if (!item && depth > indent && last && !FENCE.test(line)) { last.text += " " + line.trim(); i++; }
+    else break;
+  }
+  return [list, i];
+}
+
+function parseMarkdown(source) {
+  const text = source.replace(/\r\n?/g, "\n").replace(/^\uFEFF?---\n[\s\S]*?\n---[ \t]*(\n|$)/, "");
+  const lines = text.split("\n");
+  const blocks = [];
+  let i = 0;
+  while (i < lines.length) {
+    const line = lines[i];
+    if (!line.trim()) { i++; continue; }
+    const fence = line.match(FENCE);
+    if (fence) {
+      const body = []; i++;
+      while (i < lines.length && !lines[i].trim().startsWith(fence[1])) body.push(lines[i++]);
+      i++;
+      blocks.push({ type: "code", lang: fence[2], text: body.join("\n") });
+      continue;
+    }
+    const heading = line.match(HEADING);
+    if (heading) { blocks.push({ type: "heading", level: heading[1].length, text: heading[2] }); i++; continue; }
+    if (LIST_ITEM.test(line)) { const [list, next] = parseList(lines, i, indentOf(line)); blocks.push(list); i = next; continue; }
+    const paragraph = [];
+    while (i < lines.length && lines[i].trim() && !(paragraph.length && isBlockStart(lines[i]))) paragraph.push(lines[i++].trim());
+    blocks.push({ type: "paragraph", text: paragraph.join(" ") });
+  }
+  return blocks;
+}
+
+function safeHref(href) {
+  if (/[\x00-\x20\x7f\\]/.test(href) || href.startsWith("//")) return false;
+  if (/^https?:\/\//i.test(href) || href.startsWith("#")) return true;
+  return !/^[a-z][a-z0-9+.-]*:/i.test(href);
+}
+
+function parseInline(text) {
+  const tokens = [];
+  const inline = new RegExp(INLINE);
+  let last = 0;
+  let match;
+  while ((match = inline.exec(text))) {
+    if (match[6] !== undefined && /\w/.test(text[match.index - 1] ?? "")) { inline.lastIndex = match.index + 1; continue; }
+    if (match.index > last) tokens.push({ type: "text", text: text.slice(last, match.index) });
+    if (match[1] !== undefined) tokens.push({ type: "code", text: match[1] });
+    else if (match[2] !== undefined) tokens.push({ type: "strong", children: parseInline(match[2]) });
+    else if (match[3] !== undefined) {
+      tokens.push(safeHref(match[4]) ? { type: "link", href: match[4], children: parseInline(match[3]) } : { type: "text", text: match[0] });
+    } else tokens.push({ type: "em", children: parseInline(match[5] ?? match[6]) });
+    last = match.index + match[0].length;
+  }
+  if (last < text.length) tokens.push({ type: "text", text: text.slice(last) });
+  return tokens;
+}
+
+function parseScalar(raw) {
+  const value = raw.trim();
+  if (value.startsWith("'")) return value.slice(1, value.lastIndexOf("'")).replace(/''/g, "'");
+  if (value.startsWith('"')) return JSON.parse(value.slice(0, value.lastIndexOf('"') + 1));
+  const plain = value.replace(/\s+#.*$/, "");
+  if (/^(null|~)?$/.test(plain)) return null;
+  if (plain === "true" || plain === "false") return plain === "true";
+  if (/^[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?$/.test(plain)) return Number(plain);
+  return plain;
+}
+
+function parseClaims(source) {
+  const claims = [];
+  let inClaims = false, dashIndent = null, claim = null, key = null, raw = "", blockScalar = false;
+  const finish = () => {
+    if (claim && key !== null) claim[key] = blockScalar ? raw.trim() : parseScalar(raw);
+    key = null; raw = ""; blockScalar = false;
+  };
+  for (const line of source.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n").split("\n")) {
+    if (!line.trim() || /^\s*#/.test(line)) continue;
+    const indent = indentOf(line), body = line.trim();
+    if (indent === 0 && !body.startsWith("- ")) { finish(); inClaims = /^claims:\s*$/.test(body); claim = null; continue; }
+    if (!inClaims) continue;
+    if (key !== null && indent > dashIndent + 2) { raw = raw ? raw + " " + body : body; continue; }
+    let entry = body;
+    if (body.startsWith("- ") && (dashIndent === null || indent === dashIndent)) {
+      finish(); dashIndent = indent; claim = {}; claims.push(claim); entry = body.slice(2).trim();
+    } else if (indent !== dashIndent + 2) continue;
+    finish();
+    const field = entry.match(/^([\w-]+):(?:\s+(.*))?$/);
+    if (claim && field) {
+      key = field[1];
+      const rhs = field[2] ?? "";
+      const headClean = (!rhs.startsWith('"') && !rhs.startsWith("'")) ? rhs.replace(/\s+#.*$/, "").trim() : rhs;
+      if (/^[>|][+-]?$/.test(headClean)) { blockScalar = true; raw = ""; }
+      else { blockScalar = false; raw = rhs; }
+    }
+  }
+  finish();
+  return claims;
+}
+
+const SAFE_HTML_TAGS = new Set([
+  "H1", "H2", "H3", "H4", "H5", "H6", "P", "UL", "OL", "LI", "PRE", "CODE",
+  "STRONG", "B", "EM", "I", "A", "TABLE", "THEAD", "TBODY", "TR", "TH", "TD",
+  "BLOCKQUOTE", "HR", "SPAN", "BR",
+]);
+const STRIP_HTML_TAGS = new Set(["SCRIPT", "STYLE", "LINK", "SVG", "IFRAME", "OBJECT", "EMBED"]);
+
+async function readDocument(path) {
+  const response = await fetch(path);
+  if (!response.ok) throw new Error(path);
+  return { text: await response.text(), contentType: response.headers.get("content-type") || "" };
+}
+async function read(path) { return (await readDocument(path)).text; }
+
+function appendSanitizedChildren(target, source) {
+  for (const child of source.childNodes) {
+    if (child.nodeType === 3) { target.appendChild(document.createTextNode(child.nodeValue)); continue; }
+    if (child.nodeType !== 1) continue;
+    const tag = child.tagName.toUpperCase();
+    if (STRIP_HTML_TAGS.has(tag) || child.classList?.contains("header-link")) continue;
+    if (!SAFE_HTML_TAGS.has(tag)) { appendSanitizedChildren(target, child); continue; }
+    if (tag === "A") {
+      const href = child.getAttribute("href") || "";
+      if (!safeHref(href)) { appendSanitizedChildren(target, child); continue; }
+      const link = document.createElement("a"); link.setAttribute("href", href);
+      appendSanitizedChildren(link, child); target.appendChild(link); continue;
+    }
+    const clean = document.createElement(tag.toLowerCase());
+    if (tag === "CODE") {
+      const lang = [...child.classList].find(n => /^language-[\w+-]+$/.test(n));
+      if (lang) clean.className = lang;
+    } else if (tag === "OL" && child.hasAttribute("start")) {
+      const start = parseInt(child.getAttribute("start"), 10);
+      if (Number.isFinite(start)) clean.start = start;
+    }
+    appendSanitizedChildren(clean, child); target.appendChild(clean);
+  }
+}
+function renderSafeHtml(parent, html) {
+  const parsed = new DOMParser().parseFromString(html, "text/html");
+  const root = parsed.querySelector(".prose") || parsed.body;
+  parent.replaceChildren(); appendSanitizedChildren(parent, root);
+}
+function add(parent, tag, value, cls) {
+  const el = document.createElement(tag);
+  if (cls) el.className = cls;
+  if (value !== undefined) el.textContent = value;
+  parent.appendChild(el);
+  return el;
+}
+function renderInline(parent, tokens) {
+  for (const t of tokens) {
+    if (t.type === "text") parent.appendChild(document.createTextNode(t.text));
+    else if (t.type === "code") add(parent, "code", t.text);
+    else if (t.type === "link") { const a = add(parent, "a"); a.setAttribute("href", t.href); renderInline(a, t.children); }
+    else renderInline(add(parent, t.type), t.children);
+  }
+}
+function renderList(parent, list) {
+  const el = add(parent, list.ordered ? "ol" : "ul");
+  if (list.ordered && list.start !== 1) el.start = list.start;
+  for (const item of list.items) {
+    const li = add(el, "li"); renderInline(li, parseInline(item.text));
+    for (const c of item.children) renderList(li, c);
+  }
+}
+function renderMarkdown(parent, blocks) {
+  for (const b of blocks) {
+    if (b.type === "heading") renderInline(add(parent, "h" + b.level), parseInline(b.text));
+    else if (b.type === "paragraph") renderInline(add(parent, "p"), parseInline(b.text));
+    else if (b.type === "code") { const c = add(add(parent, "pre"), "code", b.text); if (b.lang) c.className = "language-" + b.lang; }
+    else renderList(parent, b);
+  }
+}
+const fmtVal = v => v == null ? "—" : Number.isInteger(v) ? String(v)
+  : (Math.abs(v) < 0.001 || Math.abs(v) >= 10000 ? v.toExponential(3) : Number(v.toPrecision(4)).toString());
+
+function renderQuantities(section, quantities) {
+  if (!quantities || !quantities.length) return;
+  const wrap = add(section, "div", undefined, "table-scroll");
+  const table = add(wrap, "table");
+  const head = add(add(table, "thead"), "tr");
+  for (const h of ["Quantity", "Paper", "Measured (per run)"]) add(head, "th", h).scope = "col";
+  const body = add(table, "tbody");
+  for (const q of quantities) {
+    const row = add(body, "tr");
+    add(add(row, "td"), "code", q.key);
+    const pv = q.paper_value == null ? "—" : `${fmtVal(q.paper_value)}${q.unit ? " " + q.unit : ""}`;
+    add(row, "td", pv);
+    add(row, "td", Array.isArray(q.measured) ? q.measured.map(fmtVal).join(", ") : fmtVal(q.measured));
+  }
+}
+
+window.addEventListener("DOMContentLoaded", async () => {
+  const intro = document.getElementById("readme");
+  try {
+    const readme = await readDocument("README.md");
+    if (isRenderedHtml(readme.text, readme.contentType)) renderSafeHtml(intro, readme.text);
+    else { intro.replaceChildren(); renderMarkdown(intro, parseMarkdown(readme.text)); }
+  } catch {
+    intro.replaceChildren();
+    const note = add(intro, "p", "Read the reproduction overview in ");
+    add(note, "a", "README.md").setAttribute("href", "README.md");
+    note.appendChild(document.createTextNode("."));
+  }
+  const box = document.getElementById("claims");
+  try {
+    const claims = parseClaims(await read("submission.yaml"));
+    if (!claims.length) throw new Error("submission.yaml has no claims");
+    for (const c of claims) {
+      const section = add(box, "section", undefined, "claim");
+      add(section, "h3", `${c.id} · ${c.anchor}`);
+      add(section, "p", `${c.verdict} · ${c.scale} scale · confidence ${c.confidence}`, "claim-meta");
+      if (c.justification) add(section, "p", c.justification);
+      try {
+        const res = JSON.parse(await read(c.entrypoint.replace(/run\.sh$/, "results.json")));
+        renderQuantities(section, res.quantities);
+      } catch {
+        add(section, "p", "Measured results.json could not be loaded.");
+      }
+    }
+  } catch {
+    box.textContent = "The manifest or numerical evidence could not be loaded. Use the evidence links above.";
+  }
+});
 </script>
 </body>
 </html>
