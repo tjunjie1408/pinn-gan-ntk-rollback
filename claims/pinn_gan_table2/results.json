@@ -7,7 +7,6 @@
   "scale": "reduced",
   "run_id": "pinn-gan-sweep-t4-v1",
   "modal_app_id": "ap-HQrRSNW8RpmCxtHhS8L3tX",
-  "orchestrator_call_id": "fc-01M8V16DHSS6GNN4C9C07TXWHZ",
   "gpu": "T4",
   "ablation_mode": "upstream",
   "g_rollback_rule": "upstream",

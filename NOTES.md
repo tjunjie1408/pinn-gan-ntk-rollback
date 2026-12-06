@@ -51,7 +51,7 @@ Adversarial PINNs (GAN, LSGAN, WGAN-GP) induce collocation-point residual multip
 
 ## 4. Stage 2 Reduced-Scale Sweep (`pinn-gan-sweep-t4-v1`, 24 NVIDIA T4 Fits)
 
-Executed detached via [`modal_app.py`](modal_app.py) (`ap-HQrRSNW8RpmCxtHhS8L3tX`, orchestrator Call `fc-01M8V16DHSS6GNN4C9C07TXWHZ`, `4` chunked rounds, `max_chunk_seconds=3300`, `checkpoint_every=250`, all `24/24` fits complete and finite):
+Executed detached via [`modal_app.py`](modal_app.py) (`ap-HQrRSNW8RpmCxtHhS8L3tX`, `4` chunked rounds, `max_chunk_seconds=3300`, `checkpoint_every=250`, all `24/24` fits complete and finite):
 - **Timed Training & Billing Reconciliation:** Sum of worker `elapsed_s` across 24 fits is **`126,651.687896 s` (`35.181024 GPU-hours`)**. Recorded Modal billing for `ap-HQrRSNW8RpmCxtHhS8L3tX` totaled **`$25.46292532`** (`T4`: `$19.55813915`, `CPU`: `$3.55992407`, `Memory`: `$2.34030390`, `Network Egress`: `$0.00455820`); Modal billing includes orchestrator and chunk container startup/teardown overhead alongside timed fit loops.
 
 ### 4.1 Multi-Seed Validation Solution MSE & Paired Speedup (`seeds 0, 1, 2`)
@@ -84,9 +84,9 @@ Executed detached via [`modal_app.py`](modal_app.py) (`ap-HQrRSNW8RpmCxtHhS8L3tX
 [Appendix H.3.3](https://arxiv.org/html/2605.15959v2#A8.SS3.SSS3) (pp. 68–70, Figs. 10–11) reports matched 20:20 comparisons. The bundled final validation MSE is 2.07e-8 without rollback and 4.75e-10 with rollback for kle/GAN, consistent with our matched-budget finding. For lap2/LSGAN it is 3.96e-5 without rollback and 1.93e-12 with rollback. The Laplace case uses the boundary conditions in Appendix H.3.1, a distinct configuration from our lap1 sweep. H.3.3 omits lap1 and kle/LSGAN.
 
 To isolate both Pass 3 audit mechanisms in our sweep, we executed 18 additional NVIDIA T4 fits across three detached Modal apps (`169,652.723064 s` = `47.125756 GPU-hours`, total C1 billing **`$34.25516004`**; cumulative Modal billing across Pilot, Benchmark, Primary Sweep, and C1 Ablations = **`$60.26563195`**):
-1. **Matched 20/20 Inner-Step Control (`pinn-gan-ablation-20x20-t4-v1`):** App `ap-FyY1KaRlPt5EhhUvQKdxEb` (Call `fc-01M8VTKWMTW963SNPAN0TSNDY6`, `4` rounds, `12` fits: `lap1,kle × gan,lsgan × norb × seeds 0..2`, **`$22.99769304`** = `T4 $17.64388545 + CPU $3.23419031 + Memory $2.11535429 + Egress $0.00426299`). Uses `(G_iters=20, D_iters=20, ntk=False, energy=False)`.
-2. **Strict Generator Rollback (`kle/LSGAN`):** App `ap-7D8JmmWF4cMZ60itqmVBxB` (`pinn-gan-ablation-strict-kle-lsgan-t4-v1`, Call `fc-01M8VTN2WWY3MRMF0VRCV698XN`, `3` rounds, `3` fits, **`$5.29974584`** = `T4 $4.02262655 + CPU $0.78558758 + Memory $0.49043573 + Egress $0.00109598`). Enforces `g_rollback_rule=strict` (`best_G_step >= 0`).
-3. **Strict Generator Rollback (`lap1/GAN`):** App `ap-wLYCViyyxmWeP8kkpEjlQE` (`pinn-gan-ablation-strict-lap1-gan-t4-v1`, Call `fc-01M8VTNJPTPN6EQK47X1ECEJ85`, `4` rounds, `3` fits, **`$5.95772116`** = `T4 $4.48542274 + CPU $0.91705107 + Memory $0.55380802 + Egress $0.00143933`). Enforces `g_rollback_rule=strict`.
+1. **Matched 20/20 Inner-Step Control (`pinn-gan-ablation-20x20-t4-v1`):** App `ap-FyY1KaRlPt5EhhUvQKdxEb` (`4` rounds, `12` fits: `lap1,kle × gan,lsgan × norb × seeds 0..2`, **`$22.99769304`** = `T4 $17.64388545 + CPU $3.23419031 + Memory $2.11535429 + Egress $0.00426299`). Uses `(G_iters=20, D_iters=20, ntk=False, energy=False)`.
+2. **Strict Generator Rollback (`kle/LSGAN`):** App `ap-7D8JmmWF4cMZ60itqmVBxB` (`pinn-gan-ablation-strict-kle-lsgan-t4-v1`, `3` rounds, `3` fits, **`$5.29974584`** = `T4 $4.02262655 + CPU $0.78558758 + Memory $0.49043573 + Egress $0.00109598`). Enforces `g_rollback_rule=strict` (`best_G_step >= 0`).
+3. **Strict Generator Rollback (`lap1/GAN`):** App `ap-wLYCViyyxmWeP8kkpEjlQE` (`pinn-gan-ablation-strict-lap1-gan-t4-v1`, `4` rounds, `3` fits, **`$5.95772116`** = `T4 $4.48542274 + CPU $0.91705107 + Memory $0.55380802 + Egress $0.00143933`). Enforces `g_rollback_rule=strict`.
 
 | Arm (`PDE / Method`) | `no-RB (1/1)` Geom Mean | `no-RB (20/20)` (`s0 / s1 / s2`, Geom Mean) | `RB (upstream >1)` Geom Mean | `RB (strict >=0)` (`s0 / s1 / s2`, Geom Mean) | Key Causal Takeaway |
 |---|---:|---|---:|---|---|

@@ -1,6 +1,6 @@
 {
   "run_id": "pinn-gan-ablation-strict-lap1-gan-t4-v1",
-  "orchestrator_call_id": "fc-01M8VTNJPTPN6EQK47X1ECEJ85",
+  "modal_app_id": "ap-wLYCViyyxmWeP8kkpEjlQE",
   "gpu": "T4",
   "rounds": 4,
   "n_fits": 3,

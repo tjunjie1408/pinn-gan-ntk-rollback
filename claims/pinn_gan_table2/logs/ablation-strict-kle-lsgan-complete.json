@@ -1,6 +1,6 @@
 {
   "run_id": "pinn-gan-ablation-strict-kle-lsgan-t4-v1",
-  "orchestrator_call_id": "fc-01M8VTN2WWY3MRMF0VRCV698XN",
+  "modal_app_id": "ap-7D8JmmWF4cMZ60itqmVBxB",
   "gpu": "T4",
   "rounds": 3,
   "n_fits": 3,

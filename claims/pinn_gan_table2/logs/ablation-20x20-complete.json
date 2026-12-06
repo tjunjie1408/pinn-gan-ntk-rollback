@@ -1,6 +1,6 @@
 {
   "run_id": "pinn-gan-ablation-20x20-t4-v1",
-  "orchestrator_call_id": "fc-01M8VTKWMTW963SNPAN0TSNDY6",
+  "modal_app_id": "ap-FyY1KaRlPt5EhhUvQKdxEb",
   "gpu": "T4",
   "rounds": 4,
   "n_fits": 12,

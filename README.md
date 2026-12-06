@@ -34,7 +34,7 @@ Across `12` matched `20/20` no-RB fits (`ap-FyY1KaRlPt5EhhUvQKdxEb`, `$23.00`) a
 | `lap1 / LSGAN` | `1.23e-8` | **`5.12e-13`** | `4.32e-12` | — | Matched `20/20` beats `RB` by `8.43x` (3/3 seeds). |
 | `lap1 / GAN` | `7.19e-5` | `2.42e-11` | **`1.00e-11`** | `8.33e-7` | `20/20` supplies `2.97e6x`; `strict` freezes `92.0%` at `G=0`. |
 | `kle / LSGAN` | `5.28e-3` | **`3.77e-4`** | `1.18e-3` | `1.82e-2` | `20/20` beats `RB` by `3.12x` & avoids `s2` collapse; `strict` freezes `98.8%`. |
-| `kle / GAN` | `1.55e-2` | `1.22e-6` | **`9.57e-10`** | — | Only arm requiring rollback (rescues `s1` `1.65e-2` collapse). |
+| `kle / GAN` | `1.55e-2` | `1.22e-6` | **`9.57e-10`** | — | Only arm where rollback adds a large matched-budget gain (`1,270x`, rescuing `s1` `1.65e-2` collapse); on `lap1/GAN` it adds `2.41x`. |
 
 [Appendix H.3.3](https://arxiv.org/html/2605.15959v2#A8.SS3.SSS3) (pp. 68–70, Figs. 10–11) reports matched 20:20 comparisons. The bundled final validation MSE is 2.07e-8 without rollback and 4.75e-10 with rollback for kle/GAN, consistent with our matched-budget finding. For lap2/LSGAN it is 3.96e-5 without rollback and 1.93e-12 with rollback. The Laplace case uses the boundary conditions in Appendix H.3.1, a distinct configuration from our lap1 sweep. H.3.3 omits lap1 and kle/LSGAN.
 

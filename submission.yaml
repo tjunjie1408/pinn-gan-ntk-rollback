@@ -9,7 +9,7 @@ env:
   base_image: python:3.11-slim-bookworm@sha256:ef56ae98435cc40d8a27020b0b32a9941515acd5840f0fba34858bb34dd362d1
 compute:
   hardware: NVIDIA T4
-  gpu_hours: 35.181024  # Primary 24-fit sweep (results.json); plus 47.125756 T4 GPU-hours across 18 secondary C1 causal ablation fits (ap-HQrRSNW8RpmCxtHhS8L3tX $25.46292532; C1 apps $34.25516004).
+  gpu_hours: 82.306780  # Total across 42 fits: 35.181024 T4 GPU-hours for primary 24-fit sweep (ap-HQrRSNW8RpmCxtHhS8L3tX, $25.46292532) + 47.125756 T4 GPU-hours for 18 secondary C1 causal ablation fits ($34.25516004).
   job_ids:
     - ap-62naGmYg0QwKXjTkYjbvvx
     - ap-GsI7rCKOc8CEdUBFFMDAas
@@ -18,12 +18,12 @@ compute:
     - ap-7D8JmmWF4cMZ60itqmVBxB
     - ap-wLYCViyyxmWeP8kkpEjlQE
 claims:
-  - id: 2605.15959/claim-table2-ntk-rollback  # TODO: verify canonical claim ID
+  - id: 2605.15959/claim-table2-ntk-rollback
     anchor: Table 2, page 9
     scale: reduced
     scale_notes: Primary 24-fit sweep (seeds 0, 1, 2 across lap1 3,000 epochs and kle 4,000 epochs) plus 18 secondary C1 causal ablation fits (12 matched 20/20 inner-step no-RB controls + 6 strict best_G_step >= 0 RB fits; 42 fits total). Poisson (pos), Viscous Burgers (burv), and Reaction-Diffusion (rea) remain unrun.
     entrypoint: claims/pinn_gan_table2/run.sh
-    runtime_s: 126651.687896  # Primary 24-fit timed training elapsed_s in pinn-gan-sweep-t4-v1; secondary 18-fit C1 ablation elapsed_s adds 169652.723064 s (see NOTES.md).
+    runtime_s: 296304.410960  # Total timed training elapsed_s across 42 fits: 126651.687896 s primary 24-fit sweep + 169652.723064 s secondary 18-fit C1 ablations (see NOTES.md).
     verdict: inconclusive
     confidence: 0.9
     justification: "The 24-fit Table 2 sweep found gains on three arms and seed-2 degradation on Klein-Gordon LSGAN. In 18 C1 fits, matched 20:20 no-rollback beat rollback on Laplace LSGAN and Klein-Gordon LSGAN and explained most of the Laplace GAN gain. Klein-Gordon GAN stabilized with rollback. Strict generator rollback stalled both tested arms. Two of five PDEs were tested."
