@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PINN-GAN + NTK Rollback Reproduction (arXiv:2605.15959)</title>
+<title>PINN-GAN rollback audit (arXiv:2605.15959v2)</title>
 <style>
   :root {
     color-scheme: light;
@@ -18,6 +18,12 @@
     --red: #ea4335;
     --orange: #fa7b17;
     --yellow: #fbbc04;
+    --ok-bg: #e6f4ea;
+    --ok-fg: #137333;
+    --warn-bg: #fef7e0;
+    --warn-fg: #b06000;
+    --bad-bg: #fce8e6;
+    --bad-fg: #c5221f;
     --link: #1a73e8;
     --shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 4px 12px rgba(15, 23, 42, 0.03);
   }
@@ -28,8 +34,8 @@
     background: var(--bg);
     color: var(--fg);
     font-family: "Google Sans", "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
-    font-size: 14px;
-    line-height: 1.55;
+    font-size: 14.5px;
+    line-height: 1.62;
   }
   .g-bar {
     height: 3px;
@@ -37,23 +43,23 @@
     background: linear-gradient(90deg, #4285f4 0 25%, #ea4335 25% 50%, #fa7b17 50% 75%, #fbbc04 75% 100%);
   }
   .page {
-    max-width: 1200px;
+    max-width: 1120px;
     margin: 0 auto;
-    padding: 14px 18px 28px;
+    padding: 18px 20px 38px;
     display: flex;
     flex-direction: column;
-    gap: 14px;
+    gap: 16px;
   }
   a { color: var(--link); }
   .hero {
-    background: linear-gradient(135deg, #ffffff 0%, #f8faff 58%, #fff8f1 100%);
+    background: linear-gradient(135deg, #ffffff 0%, #f8faff 62%, #fffbf2 100%);
     border: 1px solid var(--bd);
     border-radius: 14px;
-    padding: 16px 20px;
+    padding: 20px 22px;
     box-shadow: var(--shadow);
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: 11px;
   }
   .hero-top {
     display: flex;
@@ -74,7 +80,7 @@
     gap: 5px;
     font-size: 11.5px;
     font-weight: 600;
-    padding: 2px 9px;
+    padding: 2px 10px;
     border-radius: 999px;
     border: 1px solid var(--bd);
     background: #ffffff;
@@ -95,23 +101,24 @@
     color: #b05a00;
   }
   .pill-status {
-    background: #fef3e6;
-    border-color: #f9cb9c;
-    color: #9c4a00;
+    background: #fef7e0;
+    border-color: #fde293;
+    color: #b06000;
     font-weight: 700;
     letter-spacing: 0.02em;
   }
   .hero h1 {
     margin: 0;
-    font-size: 22px;
-    line-height: 1.25;
+    font-size: 24px;
+    line-height: 1.26;
     letter-spacing: -0.015em;
     color: var(--fg);
   }
   .hero-sub {
     margin: 0;
-    color: var(--muted);
-    font-size: 13.5px;
+    color: #3c4043;
+    font-size: 14.5px;
+    max-width: 82ch;
   }
   .nav-bar {
     display: flex;
@@ -174,7 +181,7 @@
     border: 1px solid var(--bd);
     border-top: 3px solid var(--blue);
     border-radius: 12px;
-    padding: 11px 13px;
+    padding: 12px 14px;
     box-shadow: var(--shadow);
     transition: transform 150ms ease, border-color 150ms ease, box-shadow 150ms ease;
   }
@@ -199,14 +206,14 @@
     font-variant-numeric: tabular-nums;
   }
   .kpi-sub {
-    font-size: 11.5px;
+    font-size: 12px;
     color: var(--muted);
   }
   .card {
     background: var(--bg);
     border: 1px solid var(--bd);
     border-radius: 12px;
-    padding: 14px 18px;
+    padding: 18px 22px;
     box-shadow: var(--shadow);
   }
   .section-head {
@@ -215,21 +222,225 @@
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    margin-bottom: 10px;
+    margin-bottom: 12px;
   }
-  .section-head h2 {
+  .section-head h2, .article-sec h2 {
     margin: 0;
-    font-size: 16px;
+    font-size: 17.5px;
     font-weight: 700;
     letter-spacing: -0.01em;
+    color: var(--fg);
+  }
+  .article-sec h2 {
+    margin-bottom: 10px;
+  }
+  .article-sec h3 {
+    margin: 16px 0 8px;
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--fg);
+  }
+  .article-prose p {
+    margin: 0 0 12px;
+    font-size: 15px;
+    line-height: 1.66;
+    color: var(--fg);
+    max-width: 82ch;
+  }
+  .article-prose p:last-child {
+    margin-bottom: 0;
+  }
+  .article-prose ul {
+    margin: 6px 0 12px;
+    padding-left: 20px;
+    max-width: 82ch;
+  }
+  .article-prose li {
+    margin: 5px 0;
+    font-size: 14.5px;
+    line-height: 1.6;
+  }
+  .callout-note {
+    margin: 12px 0;
+    padding: 11px 14px;
+    background: #f8faff;
+    border-left: 3px solid var(--blue);
+    border-radius: 0 8px 8px 0;
+    font-size: 14px;
+    color: #3c4043;
+    max-width: 82ch;
   }
   .hint {
     font-size: 12px;
     color: var(--muted);
   }
+  .val-pill {
+    display: inline-block;
+    font-size: 11.5px;
+    font-weight: 700;
+    padding: 1px 8px;
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+  .val-ok { background: var(--ok-bg); color: var(--ok-fg); }
+  .val-warn { background: var(--warn-bg); color: var(--warn-fg); }
+  .val-bad { background: var(--bad-bg); color: var(--bad-fg); }
+  .glance-table th {
+    width: 195px;
+    background: #f8faff;
+    color: #3c4043;
+    font-weight: 600;
+  }
+  .table-scroll {
+    overflow-x: auto;
+  }
+  table {
+    border-collapse: collapse;
+    width: 100%;
+    margin: 4px 0 0;
+    font-size: 13px;
+  }
+  td, th {
+    border: 1px solid var(--bd);
+    padding: 7px 11px;
+    text-align: left;
+    vertical-align: top;
+    font-variant-numeric: tabular-nums;
+  }
+  th {
+    background: #f8faff;
+    color: #3c4043;
+    font-weight: 700;
+  }
+  tbody tr:nth-child(even) {
+    background: var(--surface);
+  }
+  tbody tr:hover {
+    background: #f1f6fe;
+  }
+  .fig-inline {
+    margin: 14px 0 4px;
+    background: var(--surface);
+    border: 1px solid var(--bd);
+    border-radius: 10px;
+    padding: 12px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .fig-pair {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    margin-top: 14px;
+  }
+  @media (max-width: 780px) {
+    .fig-pair { grid-template-columns: minmax(0, 1fr); }
+  }
+  .fig-pair .fig-inline {
+    margin: 0;
+  }
+  .fig-title-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .fig-title-left {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .fig-num {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 24px;
+    height: 20px;
+    padding: 0 7px;
+    border-radius: 6px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 11px;
+    font-weight: 700;
+    color: #ffffff;
+    background: var(--blue);
+  }
+  .fig-num.n-red { background: var(--red); }
+  .fig-num.n-orange { background: var(--orange); }
+  .fig-num.n-yellow { background: var(--yellow); color: #202124; }
+  .fig-name {
+    font-size: 13.5px;
+    font-weight: 700;
+    color: var(--fg);
+  }
+  .fig-csv {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 11.5px;
+    color: var(--muted);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .fig-btn {
+    appearance: none;
+    border: 1px solid var(--bd);
+    background: #ffffff;
+    border-radius: 8px;
+    padding: 8px;
+    cursor: zoom-in;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    transition: border-color 150ms ease;
+  }
+  .fig-btn:hover {
+    border-color: var(--blue);
+  }
+  .fig-btn img {
+    max-width: 100%;
+    width: 100%;
+    height: auto;
+    display: block;
+    border-radius: 4px;
+    background: #ffffff;
+  }
+  figcaption {
+    color: #3c4043;
+    font-size: 12.5px;
+    line-height: 1.5;
+  }
+  .appendix-details {
+    border: 1px solid var(--bd);
+    border-radius: 12px;
+    background: var(--bg);
+    box-shadow: var(--shadow);
+    padding: 14px 20px;
+  }
+  .appendix-details > summary {
+    cursor: pointer;
+    font-size: 15.5px;
+    font-weight: 700;
+    color: var(--fg);
+    list-style: none;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .appendix-details > summary::-webkit-details-marker {
+    display: none;
+  }
+  .appendix-details[open] > summary {
+    margin-bottom: 12px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--bd);
+  }
   .claim {
     border: 1px solid var(--bd);
-    border-left: 4px solid var(--orange);
+    border-left: 4px solid var(--blue);
     background: #ffffff;
     border-radius: 10px;
     padding: 12px 15px;
@@ -248,116 +459,10 @@
   .claim p {
     margin: 6px 0 10px;
   }
-  .table-scroll {
-    overflow-x: auto;
-    margin: 6px 0 12px;
-  }
-  table {
-    border-collapse: collapse;
-    width: 100%;
-    margin: 0;
-    font-size: 13px;
-  }
-  td, th {
-    border: 1px solid var(--bd);
-    padding: 6px 10px;
-    text-align: left;
-    vertical-align: top;
-    font-variant-numeric: tabular-nums;
-  }
-  th {
-    background: #f8faff;
-    color: #3c4043;
-    font-weight: 700;
-  }
-  tbody tr:nth-child(even) {
-    background: var(--surface);
-  }
-  tbody tr:hover {
-    background: #f1f6fe;
-  }
-  .gallery-grid {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 12px;
-  }
-  .fig-card {
-    margin: 0;
-    background: var(--surface);
-    border: 1px solid var(--bd);
-    border-radius: 10px;
-    padding: 10px 12px 12px;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    transition: border-color 150ms ease, transform 150ms ease, box-shadow 150ms ease;
-  }
-  .fig-card:hover {
-    border-color: var(--blue-soft);
-    transform: translateY(-2px);
-    box-shadow: 0 6px 16px rgba(15, 23, 42, 0.06);
-  }
-  .fig-title-row {
-    display: flex;
-    align-items: center;
-    gap: 7px;
-  }
-  .fig-num {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-width: 24px;
-    height: 20px;
-    padding: 0 6px;
-    border-radius: 6px;
-    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    font-size: 11px;
-    font-weight: 700;
-    color: #ffffff;
-    background: var(--blue);
-  }
-  .fig-num.n-red { background: var(--red); }
-  .fig-num.n-orange { background: var(--orange); }
-  .fig-name {
-    font-size: 13px;
-    font-weight: 700;
-    color: var(--fg);
-  }
-  .fig-btn {
-    appearance: none;
-    border: 1px solid var(--bd);
-    background: #ffffff;
-    border-radius: 8px;
-    padding: 6px;
-    cursor: zoom-in;
-    display: flex;
-    flex: 1;
-    align-items: center;
-    justify-content: center;
-    width: 100%;
-    transition: border-color 150ms ease;
-  }
-  .fig-btn:hover {
-    border-color: var(--blue);
-  }
-  .fig-btn img {
-    max-width: 1060px;
-    width: 100%;
-    height: auto;
-    display: block;
-    margin: 0 auto;
-    border-radius: 5px;
-    background: #ffffff;
-  }
-  figcaption {
-    color: var(--muted);
-    font-size: 12px;
-    line-height: 1.45;
-  }
   .article-head {
     border-bottom: 1px solid var(--bd);
     padding-bottom: 10px;
-    margin-bottom: 12px;
+    margin-bottom: 14px;
   }
   .article-title-group {
     display: flex;
@@ -414,24 +519,34 @@
   }
   .readme-body h1 {
     margin: 0 0 8px;
-    font-size: 19px;
+    font-size: 18px;
     border-bottom: 1px solid var(--bd);
     padding-bottom: 6px;
   }
   .readme-body h2 {
-    margin: 18px 0 6px;
+    margin: 18px 0 7px;
     font-size: 15.5px;
     color: var(--fg);
   }
   .readme-body h3 {
-    margin: 13px 0 5px;
-    font-size: 14px;
+    margin: 14px 0 5px;
+    font-size: 14.5px;
   }
   .readme-body p, .readme-body ul, .readme-body ol {
-    margin: 6px 0 10px;
+    margin: 6px 0 11px;
   }
   .readme-body li {
     margin: 3px 0;
+  }
+  .math-block {
+    margin: 10px 0 14px;
+    padding: 10px 14px;
+    background: var(--surface);
+    border: 1px solid var(--bd);
+    border-radius: 8px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 13px;
+    overflow-x: auto;
   }
   .md-hr {
     border: 0;
@@ -456,7 +571,7 @@
     padding: 1px 5px;
     border-radius: 4px;
     font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    font-size: 0.9em;
+    font-size: 0.89em;
   }
   pre {
     overflow-x: auto;
@@ -535,103 +650,286 @@
       </div>
       <span class="pill pill-status">INCONCLUSIVE · 24 Primary + 18 Ablations</span>
     </div>
-    <h1>PINN-GAN + NTK Rollback</h1>
-    <p class="hero-sub">Multi-seed NVIDIA T4 reproduction of Table 2 on Laplace and Klein-Gordon (24 fits) plus 18 causal ablations isolating the 20× inner-step budget and upstream &gt;1 generator rollback rule.</p>
-    <nav class="nav-bar" aria-label="Evidence">
+    <h1>Does NTK rollback or a 20× larger step budget drive PINN-GAN gains on Laplace and Klein-Gordon?</h1>
+    <p class="hero-sub">We reproduced the Table 2 comparison on two equations and added matched-budget controls. Extra optimizer steps account for much of the improvement, while Klein-Gordon GAN still benefits substantially from rollback.</p>
+    <nav class="nav-bar" aria-label="Evidence links">
       <a class="btn-primary" href="https://huggingface.co/spaces/tjunjie1408/neurips26-explainer-2605.15959" target="_blank" rel="noopener">Interactive Explainer ↗</a>
       <a class="nav-chip" href="https://huggingface.co/datasets/tjunjie1408/neurips26-repro-2605.15959-pinn-gan" target="_blank" rel="noopener">Open Artifact Dataset ↗</a>
-      <a class="nav-chip" href="PAPER_REPORT.md" data-doc="PAPER_REPORT.md">Paper report</a>
-      <a class="nav-chip" href="NOTES.md" data-doc="NOTES.md">Audit notes</a>
+      <a class="nav-chip" href="https://arxiv.org/abs/2605.15959v2" target="_blank" rel="noopener">arXiv paper ↗</a>
+      <a class="nav-chip" href="https://github.com/realcrane/PINN-GAN/tree/081527f087b8228c4d2ebc8d17f5775f5f9911c6" target="_blank" rel="noopener">Upstream code ↗</a>
+      <a class="nav-chip" href="#article-card">Full reports ↓</a>
+      <a class="nav-chip" href="#manifest-details">Raw manifest ↓</a>
       <a class="nav-chip" href="submission.yaml">submission.yaml</a>
       <a class="nav-chip" href="claims/pinn_gan_table2/results.json">results.json</a>
-      <a class="nav-chip" href="figures/pinn_gan_table2_summary.csv">Table 2 CSV</a>
-      <a class="nav-chip" href="figures/pinn_gan_causal_ablation_summary.csv">Ablation CSV</a>
     </nav>
   </header>
 
   <section class="kpi-strip" aria-label="Key reproduced metrics">
     <div class="kpi-card">
-      <div class="kpi-label">Matched 20/20 vs RB</div>
+      <div class="kpi-label">Matched-budget LSGAN</div>
       <div class="kpi-value">8.43× / 3.12×</div>
-      <div class="kpi-sub">20/20 no-RB beats RB on lap1 &amp; kle LSGAN</div>
+      <div class="kpi-sub">Lower solution MSE without rollback on Laplace / Klein-Gordon</div>
     </div>
     <div class="kpi-card k-red">
-      <div class="kpi-label">kle / LSGAN Seed-2</div>
-      <div class="kpi-value">2.50× worse</div>
-      <div class="kpi-sub">3.92e−3 vs 1.56e−3 · 54.7%–59.7% misses</div>
+      <div class="kpi-label">Klein-Gordon LSGAN, seed 2</div>
+      <div class="kpi-value">2.50× higher</div>
+      <div class="kpi-sub">Solution MSE with rollback in the Table 2 comparison</div>
     </div>
     <div class="kpi-card k-orange">
-      <div class="kpi-label">Strict ≥0 Freeze Rate</div>
-      <div class="kpi-value">78.7%–99.9%</div>
-      <div class="kpi-sub">Stalls G=0 · collapses lap1 GAN &amp; kle LSGAN</div>
+      <div class="kpi-label">Strict generator rollback</div>
+      <div class="kpi-value">78.73% to 99.93%</div>
+      <div class="kpi-sub">Epochs with step 0 selected across six strict-rule fits</div>
     </div>
     <div class="kpi-card k-yellow">
-      <div class="kpi-label">kle / GAN Rollback Gain</div>
-      <div class="kpi-value">1,270×</div>
-      <div class="kpi-sub">Only arm with large matched-budget RB win</div>
+      <div class="kpi-label">Klein-Gordon GAN, matched budget</div>
+      <div class="kpi-value">1,270× lower</div>
+      <div class="kpi-sub">Geometric mean solution MSE with rollback</div>
     </div>
   </section>
 
-  <section class="card" aria-labelledby="claims-heading">
+  <section class="card article-sec article-prose" aria-labelledby="glance-heading">
     <div class="section-head">
-      <h2 id="claims-heading">Claim &amp; Measured Quantities</h2>
-      <span class="hint">Loaded live from submission.yaml &amp; results.json</span>
+      <h2 id="glance-heading">At a glance</h2>
+      <span class="hint">Table 2, page 9, and matched-budget controls</span>
     </div>
-    <div id="claims" aria-live="polite"></div>
+    <div class="table-scroll">
+      <table class="glance-table">
+        <tbody>
+          <tr>
+            <th scope="row">Claim tested</th>
+            <td>Whether neural tangent kernel (NTK) guided discriminator rollback and residual-energy generator rollback reduce validation solution MSE for GAN and least-squares GAN (LSGAN) PINNs.</td>
+          </tr>
+          <tr>
+            <th scope="row">Verdict</th>
+            <td><span class="val-pill val-warn">Inconclusive</span> The primary gains combine rollback and a larger update budget. Klein-Gordon LSGAN worsens on one seed, and three of the five PDEs remain unrun.</td>
+          </tr>
+          <tr>
+            <th scope="row">What we ran</th>
+            <td>24 primary fits and 18 extra fits on seeds 0, 1, and 2. Laplace (<code>lap1</code>) used 3,000 epochs and Klein-Gordon (<code>kle</code>) used 4,000.</td>
+          </tr>
+          <tr>
+            <th scope="row">Matched-budget result</th>
+            <td>At 20 generator and 20 discriminator steps per epoch, both LSGAN cases favor the control without rollback. Rollback lowers GAN error by 2.41× on Laplace and 1,270× on Klein-Gordon.</td>
+          </tr>
+          <tr>
+            <th scope="row">Compute and cost</th>
+            <td>82.306780 timed NVIDIA T4 GPU-hours across 42 fits. Total recorded Modal billing was $60.2656 across six apps, including the pilot and benchmark. <a href="claims/pinn_gan_table2/logs/billing_summary.json">Itemized billing</a></td>
+          </tr>
+          <tr>
+            <th scope="row">Offline self-check</th>
+            <td><code>bash claims/pinn_gan_table2/run.sh --mode self_check</code></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>In short</h3>
+    <p>In adversarial PINN training, the discriminator weights the PDE residuals that guide the generator. The proposed rollback uses an NTK score to select discriminator weights and sampled residual energy to select generator weights.</p>
+    <p>All four seed-0 baselines without rollback match Table 2 to its reported precision. With the paper's unequal step budgets, three cases improve on every seed. Klein-Gordon LSGAN has overlapping error ranges and is 2.50× worse with rollback on seed 2.</p>
+    <p>The 18 additional fits comprise 12 matched-budget controls and six strict generator rollback tests. Extra steps account for most of the Laplace GAN gain. Klein-Gordon GAN retains a large rollback gain, while strict rollback stalls both cases tested.</p>
   </section>
 
-  <section class="card" aria-labelledby="figures-heading">
+  <section class="card article-sec" aria-labelledby="findings-heading">
     <div class="section-head">
-      <h2 id="figures-heading">Reproduced Figures</h2>
-      <span class="hint">Click any plot to enlarge</span>
+      <h2 id="findings-heading">Findings in plain words</h2>
+      <span class="hint">Validation solution MSE, lower is better. Ratios divide error without rollback by error with rollback.</span>
     </div>
-    <div class="gallery-grid">
-      <figure class="fig-card">
-        <div class="fig-title-row">
-          <span class="fig-num">01</span>
-          <span class="fig-name">Table 2 Validation Solution MSE (Laplace &amp; Klein-Gordon)</span>
-        </div>
-        <button class="fig-btn" type="button" data-zoom="figures/pinn_gan_table2_mse_comparison.png" data-caption="24-fit Table 2 validation solution MSE comparison on Laplace (lap1) and Klein-Gordon (kle).">
-          <img src="figures/pinn_gan_table2_mse_comparison.png" alt="Table 2 validation solution MSE across Laplace and Klein-Gordon fits">
-        </button>
-        <figcaption>24-fit Table 2 validation solution MSE comparison on Laplace (lap1) and Klein-Gordon (kle) across seeds 0, 1, and 2.</figcaption>
-      </figure>
-      <figure class="fig-card">
-        <div class="fig-title-row">
-          <span class="fig-num n-red">02</span>
-          <span class="fig-name">Rollback Diagnostics &amp; Upstream &gt;1 Miss Rate</span>
-        </div>
-        <button class="fig-btn" type="button" data-zoom="figures/pinn_gan_rollback_diagnostics.png" data-caption="Rollback diagnostics showing >1 step behavior and kle/LSGAN seed-2 divergence.">
-          <img src="figures/pinn_gan_rollback_diagnostics.png" alt="Generator rollback triggers, inner steps, and failure trajectories" loading="lazy">
-        </button>
-        <figcaption>Rollback diagnostics showing upstream &gt;1 step omissions (54.7%–59.7% misses) and kle/LSGAN seed-2 divergence.</figcaption>
-      </figure>
-      <figure class="fig-card">
-        <div class="fig-title-row">
-          <span class="fig-num n-orange">03</span>
-          <span class="fig-name">42-Fit Causal Ablation: 20× Step Budget vs Strict Rollback</span>
-        </div>
-        <button class="fig-btn" type="button" data-zoom="figures/pinn_gan_causal_ablation.png" data-caption="42-fit causal ablation isolating matched 20:20 inner-step budgets versus strict vs upstream rollback.">
-          <img src="figures/pinn_gan_causal_ablation.png" alt="Causal ablation separating 20x step budget from rollback rules" loading="lazy">
-        </button>
-        <figcaption>42-fit causal ablation isolating matched 20:20 inner-step budgets versus strict (&ge;0) versus upstream (&gt;1) rollback.</figcaption>
-      </figure>
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Equation and method</th>
+            <th scope="col">Table 2, seed 0<br>Without → with rollback</th>
+            <th scope="col">Primary fits, geometric mean<br>Without → with rollback</th>
+            <th scope="col">What the comparisons showed</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row">Laplace LSGAN</th>
+            <td>5.86 × 10⁻¹⁰ → 3.49 × 10⁻¹²</td>
+            <td>1.234 × 10⁻⁸ → 4.318 × 10⁻¹²</td>
+            <td>The primary error ratio ranges from 124.5× to 16,839×. At 20:20, the control without rollback has 8.43× lower geometric mean error.</td>
+          </tr>
+          <tr>
+            <th scope="row">Laplace GAN</th>
+            <td>8.12 × 10⁻⁶ → 2.39 × 10⁻¹¹</td>
+            <td>7.190 × 10⁻⁵ → 1.005 × 10⁻¹¹</td>
+            <td>The primary ratio ranges from 5.47 × 10⁵ to 1.85 × 10⁸. Extra steps alone give a 2.97-million-fold reduction. Rollback adds 2.41× at 20:20.</td>
+          </tr>
+          <tr>
+            <th scope="row">Klein-Gordon LSGAN</th>
+            <td>3.91 × 10⁻³ → 5.45 × 10⁻⁵</td>
+            <td>5.276 × 10⁻³ → 1.177 × 10⁻³</td>
+            <td><span class="val-pill val-bad">2 of 3 seeds improved</span> The primary ratio spans 0.40× to 22.59×. At 20:20, the control without rollback has 3.12× lower geometric mean error.</td>
+          </tr>
+          <tr>
+            <th scope="row">Klein-Gordon GAN</th>
+            <td>1.65 × 10⁻² → 4.75 × 10⁻¹⁰</td>
+            <td>1.548 × 10⁻² → 9.570 × 10⁻¹⁰</td>
+            <td>The primary ratio ranges from 6.21 × 10⁶ to 7.68 × 10⁷. At 20:20, rollback lowers geometric mean error by 1,270× and recovers the poor seed-1 fit.</td>
+          </tr>
+        </tbody>
+      </table>
     </div>
   </section>
+
+  <section class="card article-sec article-prose" aria-labelledby="sec-primary-heading">
+    <h2 id="sec-primary-heading">What the Table 2 comparison reproduces</h2>
+    <p>With the released settings, three of four cases yield lower validation solution MSE with rollback on all three seeds, with non-overlapping ranges. Those fits use 20 generator and 20 discriminator updates per epoch. The released control uses one update per network.</p>
+    <p>Klein-Gordon LSGAN has the weakest agreement with Table 2. On seed 2, rollback raises validation solution MSE from 1.564 × 10⁻³ to 3.917 × 10⁻³. Validation PDE residual MSE rises from 0.025078 to 1.781280.</p>
+    <p>A separate 65 × 65 interior grid gives a solution MSE of 4.044 × 10⁻³ for that rollback fit. Its agreement with the 33 × 33 validation grid supports the observed degradation.</p>
+
+    <figure class="fig-inline">
+      <div class="fig-title-row">
+        <span class="fig-name">Primary solution and residual errors</span>
+        <div class="fig-csv">
+          <a href="figures/pinn_gan_table2_summary.csv">Table 2 CSV</a>
+          <a href="figures/pinn_gan_table2_per_fit.csv">Per-fit CSV</a>
+        </div>
+      </div>
+      <button class="fig-btn" type="button" data-zoom="figures/pinn_gan_table2_mse_comparison.png" data-caption="Figure 1. Table 2 solution and PDE residual MSE across 24 primary fits.">
+        <img src="figures/pinn_gan_table2_mse_comparison.png" alt="Validation solution and PDE residual MSE by equation, method, and rollback setting" loading="lazy">
+      </button>
+      <figcaption><strong>Figure 1.</strong> Solution MSE measures error against the exact solution. PDE residual MSE measures how closely the prediction satisfies the equation. The primary comparison changes both the rollback rule and update count.</figcaption>
+    </figure>
+  </section>
+
+  <section class="card article-sec article-prose" aria-labelledby="sec-diagnostics-heading">
+    <h2 id="sec-diagnostics-heading">When the generator skips restoration</h2>
+    <p>The released trainer restores generator weights only when <code>best_G_step &gt; 1</code>. If step 0 or 1 has the lowest sampled residual energy, the trainer keeps the weights from step 20.</p>
+    <p>Restoration misses average 57.5% of epochs for Klein-Gordon LSGAN (54.7% to 59.7% across seeds). The means are 10.6% for Laplace LSGAN, 11.4% for Laplace GAN, and 24.1% for Klein-Gordon GAN.</p>
+    <p>The corresponding seed ranges are 8.0% to 14.7%, 10.5% to 12.2%, and 21.4% to 28.4%. In Klein-Gordon LSGAN, the NTK score indicates first-order residual energy ascent in 51.88% to 61.03% of epochs.</p>
+
+    <figure class="fig-inline">
+      <div class="fig-title-row">
+        <span class="fig-name">Rollback misses and training trajectories</span>
+        <div class="fig-csv">
+          <a href="figures/pinn_gan_table2_per_fit.csv">Per-fit CSV</a>
+          <a href="figures/pinn_gan_training_trajectories.csv">Trajectories CSV</a>
+        </div>
+      </div>
+      <button class="fig-btn" type="button" data-zoom="figures/pinn_gan_rollback_diagnostics.png" data-caption="Figure 2. Training trajectories, missed generator restorations, and NTK ascent rates.">
+        <img src="figures/pinn_gan_rollback_diagnostics.png" alt="Training curves for Laplace GAN and Klein-Gordon LSGAN, with rollback miss and NTK ascent rates" loading="lazy">
+      </button>
+      <figcaption><strong>Figure 2.</strong> The miss rate counts epochs in rollback-enabled fits where the best generator step is 0 or 1. The training curves trace the seed-2 Klein-Gordon LSGAN failure.</figcaption>
+    </figure>
+  </section>
+
+  <section class="card article-sec article-prose" aria-labelledby="sec-ablation-heading">
+    <h2 id="sec-ablation-heading">What changes when the step budget is matched?</h2>
+    <p>Running 20 steps per network without rollback beats the released rollback setting on Laplace LSGAN in all three seeds. For Klein-Gordon LSGAN, it lowers geometric mean solution MSE by 3.12× and brings seed-2 residual MSE from 1.781 to 1.00 × 10⁻³.</p>
+    <p>Klein-Gordon GAN retains the largest rollback gain at the matched budget. Its seed-1 solution error falls from 1.65 × 10⁻² to 1.68 × 10⁻⁹ with rollback, and its geometric mean falls by 1,270× across the three seeds.</p>
+
+    <div class="table-scroll">
+      <table>
+        <caption>Geometric mean validation solution MSE over seeds 0, 1, and 2</caption>
+        <thead>
+          <tr>
+            <th scope="col">Equation and method</th>
+            <th scope="col">1:1 without rollback</th>
+            <th scope="col">20:20 without rollback</th>
+            <th scope="col">20:20 with released rollback</th>
+            <th scope="col">20:20 with strict generator rollback</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row">Laplace LSGAN</th>
+            <td>1.234 × 10⁻⁸</td>
+            <td>5.122 × 10⁻¹³</td>
+            <td>4.318 × 10⁻¹²</td>
+            <td>Not run</td>
+          </tr>
+          <tr>
+            <th scope="row">Laplace GAN</th>
+            <td>7.190 × 10⁻⁵</td>
+            <td>2.424 × 10⁻¹¹</td>
+            <td>1.005 × 10⁻¹¹</td>
+            <td>8.326 × 10⁻⁷</td>
+          </tr>
+          <tr>
+            <th scope="row">Klein-Gordon LSGAN</th>
+            <td>5.276 × 10⁻³</td>
+            <td>3.775 × 10⁻⁴</td>
+            <td>1.177 × 10⁻³</td>
+            <td>1.817 × 10⁻²</td>
+          </tr>
+          <tr>
+            <th scope="row">Klein-Gordon GAN</th>
+            <td>1.548 × 10⁻²</td>
+            <td>1.215 × 10⁻⁶</td>
+            <td>9.570 × 10⁻¹⁰</td>
+            <td>Not run</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>Strict restoration stalls training</h3>
+    <p>The strict rule restores the lowest-energy weights whenever <code>best_G_step ≥ 0</code>, including the pre-update weights at step 0. It leaves Adam's moments in place.</p>
+    <p>Step 0 wins in 78.73% to 99.00% of Laplace GAN epochs (92.0% mean) and 96.85% to 99.93% of Klein-Gordon LSGAN epochs (98.8% mean). The released rule leaves room for non-monotone updates in those epochs.</p>
+
+    <figure class="fig-inline">
+      <div class="fig-title-row">
+        <span class="fig-name">Matched-budget and strict-rule results</span>
+        <div class="fig-csv">
+          <a href="figures/pinn_gan_causal_ablation_summary.csv">Ablation CSV</a>
+          <a href="figures/pinn_gan_causal_ablation_per_fit.csv">Per-fit CSV</a>
+          <a href="figures/pinn_gan_causal_ablation_trajectories.csv">Trajectories CSV</a>
+        </div>
+      </div>
+      <button class="fig-btn" type="button" data-zoom="figures/pinn_gan_causal_ablation.png" data-caption="Figure 3. Primary, matched 20:20, and strict generator rollback results across 42 fits.">
+        <img src="figures/pinn_gan_causal_ablation.png" alt="Validation MSE across four training settings, with matched-budget and strict rollback trajectories" loading="lazy">
+      </button>
+      <figcaption><strong>Figure 3.</strong> The comparison combines 24 primary fits, 12 matched-budget controls, and six strict-rule runs. The strict-rule trajectories cover Laplace GAN and Klein-Gordon LSGAN.</figcaption>
+    </figure>
+
+    <h3>How the paper's matched-budget comparison relates</h3>
+    <p>At 20:20, the paper's bundled Klein-Gordon GAN curves end at 2.07 × 10⁻⁸ without rollback and 4.75 × 10⁻¹⁰ with rollback. That ordering agrees with our results. <a href="https://arxiv.org/html/2605.15959v2#A8.SS3.SSS3" target="_blank" rel="noopener">Appendix H.3.3, Figures 10 and 11</a></p>
+    <p>The other appendix case is Laplace LSGAN with the different boundary conditions of <code>lap2</code>. Its bundled MSE falls from 3.96 × 10⁻⁵ to 1.93 × 10⁻¹² with rollback. The appendix leaves <code>lap1</code> and Klein-Gordon LSGAN untested.</p>
+  </section>
+
+  <section class="card article-sec article-prose" aria-labelledby="sec-limits-heading">
+    <h2 id="sec-limits-heading">Limits, scope, and offline reproduction</h2>
+    <p>This reduced-scale audit covers two of the five Table 2 equations. The Poisson (<code>pos</code>), viscous Burgers (<code>burv</code>), and reaction-diffusion (<code>rea</code>) training sweeps remain unrun. The matched-budget comparison tests the combined discriminator and generator rollback, so their individual contributions remain unresolved.</p>
+    <p>At setup, <code>data/fetch.sh</code> fetches the pinned upstream revision into gitignored <code>data/upstream/PINN-GAN</code>. The upstream revision has no license file, so this repository contains only original audit code and saved reproduction artifacts.</p>
+    <h3>Setup with network access</h3>
+    <pre><code class="language-bash">python -m pip install --extra-index-url https://download.pytorch.org/whl/cpu 'torch==2.1.2+cpu'
+python -m pip install -r env/requirements.txt
+bash data/fetch.sh</code></pre>
+    <h3>Verify and replot offline</h3>
+    <pre><code class="language-bash">python -m pytest -v tests
+bash claims/pinn_gan_table2/run.sh --mode self_check
+
+out_dir=outputs/replotted-figures
+mkdir -p "$out_dir"
+cp figures/*.csv "$out_dir/"
+python plot_pinn_gan_table2.py --figures-dir "$out_dir"</code></pre>
+    <p>The <a href="PAPER_REPORT.md" data-doc="PAPER_REPORT.md">paper report</a> contains the per-seed results and hardware checks. The <a href="NOTES.md" data-doc="NOTES.md">audit notes</a> map the formulas to the pinned implementation. The <a href="README.md" data-doc="README.md">repository README</a> lists the setup commands and artifacts.</p>
+  </section>
+
+  <details id="manifest-details" class="appendix-details">
+    <summary>
+      <span>Appendix A. Claim manifest and measured quantities</span>
+      <span class="hint">Loaded from submission.yaml and results.json</span>
+    </summary>
+    <div id="claims" aria-live="polite">Loading claim evidence…</div>
+  </details>
 
   <section class="card" id="article-card" aria-labelledby="logbook-heading">
     <div class="section-head article-head">
       <div class="article-title-group">
-        <h2 id="logbook-heading">Articles &amp; Audit Notes</h2>
+        <h2 id="logbook-heading">Appendix B. Full reports and audit notes</h2>
         <div class="doc-tabs" role="tablist" aria-label="Reproduction documents">
-          <button class="doc-tab active" type="button" role="tab" aria-selected="true" data-doc-tab="README.md">Overview (README.md)</button>
-          <button class="doc-tab" type="button" role="tab" aria-selected="false" data-doc-tab="PAPER_REPORT.md">Paper Report (PAPER_REPORT.md)</button>
-          <button class="doc-tab" type="button" role="tab" aria-selected="false" data-doc-tab="NOTES.md">Audit Notes (NOTES.md)</button>
+          <button class="doc-tab active" type="button" role="tab" aria-selected="true" data-doc-tab="PAPER_REPORT.md">Paper report</button>
+          <button class="doc-tab" type="button" role="tab" aria-selected="false" data-doc-tab="NOTES.md">Audit notes</button>
+          <button class="doc-tab" type="button" role="tab" aria-selected="false" data-doc-tab="README.md">Repository README</button>
         </div>
       </div>
-      <a class="raw-doc-link" id="raw-doc-link" href="README.md" target="_blank" rel="noopener">Raw README.md ↗</a>
+      <a class="raw-doc-link" id="raw-doc-link" href="PAPER_REPORT.md" target="_blank" rel="noopener">Raw PAPER_REPORT.md ↗</a>
     </div>
-    <div id="readme" class="readme-body">Loading article…</div>
+    <div id="readme" class="readme-body">Loading report…</div>
   </section>
 </main>
 <script>
@@ -642,7 +940,75 @@ const HR_LINE = /^\s*([-*_])(?:\s*\1){2,}\s*$/;
 const QUOTE_LINE = /^\s*>\s?(.*)$/;
 const TABLE_SEP = /^\s*\|?\s*:?-{2,}:?(?:\s*\|\s*:?-{2,}:?)+\s*\|?\s*$/;
 const INLINE = /`([^`]+)`|\*\*(.+?)\*\*|\[([^\]]+)\]\(([^()\s]+)\)|\*(?!\s)([^*]+?)\*|_(?!\s)([^_]+?)_(?!\w)/g;
-const DOC_FILES = new Set(["README.md", "PAPER_REPORT.md", "NOTES.md"]);
+const DOC_FILES = new Set(["PAPER_REPORT.md", "NOTES.md", "README.md"]);
+const DOC_HASH = /^#doc=(README\.md|PAPER_REPORT\.md|NOTES\.md)(?:&sec=([\w-]+))?$/i;
+
+const SUP_MAP = {
+  "0": "⁰", "1": "¹", "2": "²", "3": "³", "4": "⁴", "5": "⁵", "6": "⁶", "7": "⁷", "8": "⁸", "9": "⁹",
+  "+": "⁺", "-": "⁻", "=": "⁼", "(": "⁽", ")": "⁾", "T": "ᵀ", "i": "ⁱ", "n": "ⁿ",
+};
+const SUB_MAP = {
+  "0": "₀", "1": "₁", "2": "₂", "3": "₃", "4": "₄", "5": "₅", "6": "₆", "7": "₇", "8": "₈", "9": "₉",
+  "+": "₊", "-": "₋", "=": "₌", "(": "₍", ")": "₎", "a": "ₐ", "e": "ₑ", "i": "ᵢ", "j": "ⱼ",
+  "k": "ₖ", "n": "ₙ", "o": "ₒ", "p": "ₚ", "r": "ᵣ", "s": "ₛ", "t": "ₜ", "u": "ᵤ", "x": "ₓ",
+};
+const toSup = s => [...s].every(c => SUP_MAP[c]) ? [...s].map(c => SUP_MAP[c]).join("") : `^${s}`;
+const toSub = s => [...s].every(c => SUB_MAP[c]) ? [...s].map(c => SUB_MAP[c]).join("") : `_${s}`;
+
+function texToUnicode(expr) {
+  let out = expr.trim();
+  out = out.replace(/\\begin\{[pb]?matrix\}([\s\S]*?)\\end\{[pb]?matrix\}/g, (_, body) =>
+    "[" + body.trim().split(/\\\\/).map(r => r.trim().split(/\s*&\s*/).join(", ")).join("; ") + "]"
+  );
+  for (let pass = 0; pass < 3; pass++) {
+    out = out.replace(/\\frac\{([^{}]+)\}\{([^{}]+)\}/g, (_, numerator, denominator) => {
+      const top = /\s/.test(numerator.trim()) ? `(${numerator})` : numerator;
+      const bottom = /\s/.test(denominator.trim()) ? `(${denominator})` : denominator;
+      return `${top}/${bottom}`;
+    });
+    out = out.replace(/\\sqrt\{([^{}]+)\}/g, "√($1)");
+    out = out.replace(/\\(?:operatorname|mathrm|text|mathbf|mathcal)\{([^{}]+)\}/g, "$1");
+  }
+  out = out.replace(/\\hat(?:\{([A-Za-z\\]+)\}|\s+([A-Za-z\\]+))/g, (_, a, b) => `${a || b}\u0302`);
+  out = out.replace(/\\bar(?:\{([A-Za-z]+)\}|\s+([A-Za-z]+))/g, (_, a, b) => `${a || b}\u0304`);
+  const SYM = [
+    [/\\alpha\b/g, "α"], [/\\beta\b/g, "β"], [/\\gamma\b/g, "γ"], [/\\delta\b/g, "δ"],
+    [/\\(?:varepsilon|epsilon)\b/g, "ε"], [/\\eta\b/g, "η"], [/\\theta\b/g, "θ"], [/\\lambda\b/g, "λ"],
+    [/\\mu\b/g, "μ"], [/\\nu\b/g, "ν"], [/\\pi\b/g, "π"], [/\\rho\b/g, "ρ"],
+    [/\\sigma\b/g, "σ"], [/\\tau\b/g, "τ"], [/\\(?:varphi|phi)\b/g, "φ"], [/\\psi\b/g, "ψ"],
+    [/\\omega\b/g, "ω"], [/\\Gamma\b/g, "Γ"], [/\\Delta\b/g, "Δ"], [/\\Theta\b/g, "Θ"],
+    [/\\Lambda\b/g, "Λ"], [/\\Sigma\b/g, "Σ"], [/\\Omega\b/g, "Ω"],
+    [/\\infty\b/g, "∞"], [/\\partial\b/g, "∂"], [/\\nabla\b/g, "∇"],
+    [/\\(?:to|rightarrow)\b/g, "→"], [/\\leftarrow\b/g, "←"], [/\\leftrightarrow\b/g, "↔"],
+    [/\\(?:leq|le)\b/g, "≤"], [/\\(?:geq|ge)\b/g, "≥"], [/\\neq\b/g, "≠"],
+    [/\\approx\b/g, "≈"], [/\\pm\b/g, "±"], [/\\times\b/g, "×"], [/\\cdot\b/g, "·"],
+    [/\\in\b/g, "∈"], [/\\notin\b/g, "∉"], [/\\subset\b/g, "⊂"],
+    [/\\langle\b/g, "⟨"], [/\\rangle\b/g, "⟩"], [/\\top\b/g, "T"],
+    [/\\(?:lVert|rVert)\b/g, "‖"], [/\\\|/g, "‖"], [/\\(?:ldots|dots)\b/g, "…"],
+    [/\\qquad/g, "  "], [/\\quad/g, " "], [/\\[,;!]/g, " "], [/\\#/g, "#"], [/\\([{}])/g, "$1"],
+  ];
+  for (const [re, rep] of SYM) out = out.replace(re, rep);
+  out = out.replace(/\\dot\{(\p{L})\}/gu, "$1\u0307");
+  out = out.replace(/\^\{([^{}]+)\}/g, (_, s) => toSup(s.trim()));
+  out = out.replace(/\^([0-9+\-Tin])/g, (_, s) => toSup(s));
+  out = out.replace(/_\{([^{}]+)\}/g, (_, s) => toSub(s.trim()));
+  out = out.replace(/_([0-9+\-aeijknoprstux])/g, (_, s) => toSub(s));
+  out = out.replace(/\{([^{}]+)\}/g, "$1");
+  return out.replace(/\s+/g, " ").replace(/⟨ | ⟩/g, bracket => bracket.trim()).trim();
+}
+
+function formatMathText(text, renderMath = texToUnicode) {
+  if (!text || (!text.includes("$") && !text.includes("\\("))) return text;
+  let out = text.replace(/\$\$([\s\S]+?)\$\$/g, (_, expr) => renderMath(expr));
+  out = out.replace(/\\\(([\s\S]+?)\\\)/g, (_, expr) => renderMath(expr));
+  out = out.replace(/\$([^\s$\n](?:[^$\n]*?[^\s$])?)\$/g, (full, expr, offset, src) => {
+    const after = src[offset + full.length] || "";
+    if (/\d/.test(after)) return full;
+    if (/^\d[\d,.]*(?:\b|$)/.test(expr) && !/[\\^_=<>+\-/*{}]/.test(expr)) return full;
+    return renderMath(expr);
+  });
+  return out;
+}
 
 function isRenderedHtml(text, contentType = "") {
   return /text\/html/i.test(contentType)
@@ -838,7 +1204,11 @@ async function read(path) { return (await readDocument(path)).text; }
 
 function appendSanitizedChildren(target, source) {
   for (const child of source.childNodes) {
-    if (child.nodeType === 3) { target.appendChild(document.createTextNode(child.nodeValue)); continue; }
+    if (child.nodeType === 3) {
+      const text = source.closest("pre, code") ? child.nodeValue : formatMathText(child.nodeValue);
+      target.appendChild(document.createTextNode(text));
+      continue;
+    }
     if (child.nodeType !== 1) continue;
     const tag = child.tagName.toUpperCase();
     if (STRIP_HTML_TAGS.has(tag) || child.classList?.contains("header-link")) continue;
@@ -883,19 +1253,37 @@ function add(parent, tag, value, cls) {
   parent.appendChild(el);
   return el;
 }
-function renderInline(parent, tokens) {
-  for (const t of tokens) {
-    if (t.type === "text") parent.appendChild(document.createTextNode(t.text));
-    else if (t.type === "code") add(parent, "code", t.text);
-    else if (t.type === "link") { const a = add(parent, "a"); a.setAttribute("href", t.href); renderInline(a, t.children); }
-    else renderInline(add(parent, t.type), t.children);
+function renderInline(parent, source) {
+  const math = [];
+  // Keep TeX underscores and asterisks out of Markdown emphasis parsing.
+  const protectedSource = source.split(/(`[^`]+`)/g).map((part, index) => {
+    if (index % 2) return part;
+    return formatMathText(part, expr => {
+      const slot = math.push(texToUnicode(expr)) - 1;
+      return `\uFFFC${slot}\uFFFC`;
+    });
+  }).join("");
+  function appendTokens(target, tokens) {
+    for (const token of tokens) {
+      if (token.type === "text") {
+        const text = token.text.replace(/\uFFFC(\d+)\uFFFC/g, (marker, slot) => math[slot] ?? marker);
+        target.appendChild(document.createTextNode(text));
+      } else if (token.type === "code") {
+        add(target, "code", token.text);
+      } else {
+        const child = add(target, token.type === "link" ? "a" : token.type);
+        if (token.type === "link") child.setAttribute("href", token.href);
+        appendTokens(child, token.children);
+      }
+    }
   }
+  appendTokens(parent, parseInline(protectedSource));
 }
 function renderList(parent, list) {
   const el = add(parent, list.ordered ? "ol" : "ul");
   if (list.ordered && list.start !== 1) el.start = list.start;
   for (const item of list.items) {
-    const li = add(el, "li"); renderInline(li, parseInline(item.text));
+    const li = add(el, "li"); renderInline(li, item.text);
     for (const c of item.children) renderList(li, c);
   }
 }
@@ -906,7 +1294,7 @@ function renderTable(parent, tbl) {
   for (let j = 0; j < tbl.headers.length; j++) {
     const th = add(head, "th"); th.scope = "col";
     if (tbl.aligns[j] && tbl.aligns[j] !== "left") th.style.textAlign = tbl.aligns[j];
-    renderInline(th, parseInline(tbl.headers[j]));
+    renderInline(th, tbl.headers[j]);
   }
   const body = add(table, "tbody");
   for (const row of tbl.rows) {
@@ -914,7 +1302,7 @@ function renderTable(parent, tbl) {
     for (let j = 0; j < tbl.headers.length; j++) {
       const td = add(tr, "td");
       if (tbl.aligns[j] && tbl.aligns[j] !== "left") td.style.textAlign = tbl.aligns[j];
-      renderInline(td, parseInline(row[j] ?? ""));
+      renderInline(td, row[j] ?? "");
     }
   }
 }
@@ -924,10 +1312,12 @@ function renderMarkdown(parent, blocks) {
       const h = add(parent, "h" + b.level);
       const id = slugify(b.text);
       if (id) h.id = id;
-      renderInline(h, parseInline(b.text));
-    }
-    else if (b.type === "paragraph") renderInline(add(parent, "p"), parseInline(b.text));
-    else if (b.type === "hr") add(parent, "hr", undefined, "md-hr");
+      renderInline(h, b.text);
+    } else if (b.type === "paragraph") {
+      const trimmed = b.text.trim();
+      if (/^\$\$[\s\S]+\$\$$/.test(trimmed)) renderInline(add(parent, "div", undefined, "math-block"), trimmed);
+      else renderInline(add(parent, "p"), b.text);
+    } else if (b.type === "hr") add(parent, "hr", undefined, "md-hr");
     else if (b.type === "blockquote") renderMarkdown(add(parent, "blockquote", undefined, "md-quote"), b.blocks);
     else if (b.type === "table") renderTable(parent, b);
     else if (b.type === "code") { const c = add(add(parent, "pre"), "code", b.text); if (b.lang) c.className = "language-" + b.lang; }
@@ -947,7 +1337,7 @@ function renderQuantities(section, quantities) {
   for (const q of quantities) {
     const row = add(body, "tr");
     add(add(row, "td"), "code", q.key);
-    const pv = q.paper_value == null ? "—" : `${fmtVal(q.paper_value)}${q.unit ? " " + q.unit : ""}`;
+    const pv = fmtVal(q.paper_value) + (q.paper_value != null && q.unit ? " " + q.unit : "");
     add(row, "td", pv);
     add(row, "td", Array.isArray(q.measured) ? q.measured.map(fmtVal).join(", ") : fmtVal(q.measured));
   }
@@ -959,11 +1349,12 @@ function setupLightbox() {
   const title = add(head, "span", "", "lb-title");
   const closeBtn = add(head, "button", "Close", "lb-close");
   closeBtn.type = "button";
-  const img = add(dlg, "img", undefined, "lb-img");
+  let img = null;
   closeBtn.addEventListener("click", () => dlg.close());
   dlg.addEventListener("click", ev => { if (ev.target === dlg) dlg.close(); });
   for (const btn of document.querySelectorAll("[data-zoom]")) {
     btn.addEventListener("click", () => {
+      if (!img) img = add(dlg, "img", undefined, "lb-img");
       img.src = btn.getAttribute("data-zoom");
       img.alt = btn.querySelector("img")?.alt || "";
       title.textContent = btn.getAttribute("data-caption") || "";
@@ -977,10 +1368,13 @@ window.addEventListener("DOMContentLoaded", async () => {
   const intro = document.getElementById("readme");
   const rawLink = document.getElementById("raw-doc-link");
   const docCard = document.getElementById("article-card");
+  const manifest = document.getElementById("manifest-details");
   const docCache = new Map();
+  let latestDocRequest = 0;
 
   async function showDoc(docName, { anchor = "", scroll = false, pushHash = true } = {}) {
-    const target = DOC_FILES.has(docName) ? docName : "README.md";
+    const request = ++latestDocRequest;
+    const target = [...DOC_FILES].find(name => name.toLowerCase() === docName.toLowerCase()) || "PAPER_REPORT.md";
     for (const btn of document.querySelectorAll("[data-doc-tab]")) {
       const on = btn.getAttribute("data-doc-tab") === target;
       btn.classList.toggle("active", on);
@@ -992,12 +1386,14 @@ window.addEventListener("DOMContentLoaded", async () => {
     }
     try {
       if (!docCache.has(target)) docCache.set(target, await readDocument(target));
+      if (request !== latestDocRequest) return;
       const doc = docCache.get(target);
       if (isRenderedHtml(doc.text, doc.contentType)) renderSafeHtml(intro, doc.text);
       else { intro.replaceChildren(); renderMarkdown(intro, parseMarkdown(doc.text)); }
     } catch {
+      if (request !== latestDocRequest) return;
       intro.replaceChildren();
-      const note = add(intro, "p", "Read the article in ");
+      const note = add(intro, "p", "Read the report in ");
       add(note, "a", target).setAttribute("href", target);
       note.appendChild(document.createTextNode("."));
     }
@@ -1029,17 +1425,19 @@ window.addEventListener("DOMContentLoaded", async () => {
     const m = href.match(/^(README\.md|PAPER_REPORT\.md|NOTES\.md)(?:#([\w-]+))?$/i);
     if (m) {
       ev.preventDefault();
-      const matched = [...DOC_FILES].find(d => d.toLowerCase() === m[1].toLowerCase()) || "README.md";
-      showDoc(matched, { anchor: m[2] || "", scroll: true });
+      showDoc(m[1], { anchor: m[2] || "", scroll: true });
     }
   });
+  document.querySelector('a[href="#manifest-details"]').addEventListener("click", () => { manifest.open = true; });
   window.addEventListener("hashchange", () => {
-    const m = location.hash.match(/^#doc=(README\.md|PAPER_REPORT\.md|NOTES\.md)(?:&sec=([\w-]+))?$/i);
+    if (location.hash === "#manifest-details") manifest.open = true;
+    const m = location.hash.match(DOC_HASH);
     if (m) showDoc(m[1], { anchor: m[2] || "", scroll: true, pushHash: false });
   });
 
-  const initMatch = location.hash.match(/^#doc=(README\.md|PAPER_REPORT\.md|NOTES\.md)(?:&sec=([\w-]+))?$/i);
-  await showDoc(initMatch ? initMatch[1] : "README.md", {
+  if (location.hash === "#manifest-details") manifest.open = true;
+  const initMatch = location.hash.match(DOC_HASH);
+  void showDoc(initMatch ? initMatch[1] : "PAPER_REPORT.md", {
     anchor: initMatch?.[2] || "",
     scroll: Boolean(initMatch),
     pushHash: false,
@@ -1049,6 +1447,7 @@ window.addEventListener("DOMContentLoaded", async () => {
   try {
     const claims = parseClaims(await read("submission.yaml"));
     if (!claims.length) throw new Error("submission.yaml has no claims");
+    box.replaceChildren();
     for (const c of claims) {
       const section = add(box, "section", undefined, "claim");
       add(section, "h3", `${c.id} · ${c.anchor}`);
