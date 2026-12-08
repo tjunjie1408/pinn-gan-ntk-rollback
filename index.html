@@ -6,78 +6,687 @@
 <title>PINN-GAN + NTK Rollback Reproduction (arXiv:2605.15959)</title>
 <style>
   :root {
-    color-scheme: light dark;
+    color-scheme: light;
     --bg: #ffffff;
-    --fg: #1f2328;
-    --muted: #59636e;
-    --bd: #d0d7de;
-    --surface: #f6f8fa;
-    --link: #0969da;
+    --fg: #202124;
+    --muted: #5f6368;
+    --surface: #f8fafc;
+    --rail: #f1f3f4;
+    --bd: #e2e8f0;
+    --blue: #1a73e8;
+    --blue-soft: #4285f4;
+    --red: #ea4335;
+    --orange: #fa7b17;
+    --yellow: #fbbc04;
+    --link: #1a73e8;
+    --shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 4px 12px rgba(15, 23, 42, 0.03);
   }
-  @media (prefers-color-scheme: dark) {
-    :root {
-      --bg: #0d1117;
-      --fg: #e6edf3;
-      --muted: #9198a1;
-      --bd: #30363d;
-      --surface: #161b22;
-      --link: #58a6ff;
-    }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--fg);
+    font-family: "Google Sans", "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+    font-size: 14px;
+    line-height: 1.55;
   }
-  html, body { background: var(--bg); color: var(--fg); margin: 0; }
-  body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; max-width: 900px; margin: 0 auto; padding: 24px 16px; line-height: 1.55; }
+  .g-bar {
+    height: 3px;
+    width: 100%;
+    background: linear-gradient(90deg, #4285f4 0 25%, #ea4335 25% 50%, #fa7b17 50% 75%, #fbbc04 75% 100%);
+  }
+  .page {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 14px 18px 28px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
   a { color: var(--link); }
-  table { border-collapse: collapse; width: 100%; margin: 8px 0 16px; }
-  td, th { border: 1px solid var(--bd); padding: 6px 8px; text-align: left; vertical-align: top; font-variant-numeric: tabular-nums; }
-  th { background: var(--surface); }
-  .claim { border: 1px solid var(--bd); background: var(--surface); border-radius: 8px; padding: 14px 16px; margin: 16px 0; }
-  .claim-meta { color: var(--muted); font-size: 0.92em; margin-top: 4px; }
-  .table-scroll { overflow-x: auto; }
-  img { max-width: 100%; height: auto; background: #ffffff; border: 1px solid var(--bd); border-radius: 6px; display: block; }
-  figure { margin: 16px 0; }
-  figcaption { color: var(--muted); font-size: 0.9em; margin-top: 6px; }
-  code { overflow-wrap: anywhere; background: var(--surface); border: 1px solid var(--bd); padding: 1px 4px; border-radius: 4px; font-size: 0.92em; }
-  pre { overflow-x: auto; background: var(--surface); border: 1px solid var(--bd); padding: 10px 12px; border-radius: 6px; }
-  pre code { background: none; border: none; padding: 0; overflow-wrap: normal; }
-  nav { display: flex; flex-wrap: wrap; gap: 12px; padding-bottom: 12px; margin-bottom: 12px; border-bottom: 1px solid var(--bd); }
+  .hero {
+    background: linear-gradient(135deg, #ffffff 0%, #f8faff 58%, #fff8f1 100%);
+    border: 1px solid var(--bd);
+    border-radius: 14px;
+    padding: 16px 20px;
+    box-shadow: var(--shadow);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .hero-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .pill-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 11.5px;
+    font-weight: 600;
+    padding: 2px 9px;
+    border-radius: 999px;
+    border: 1px solid var(--bd);
+    background: #ffffff;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  .pill-mono {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  .pill-blue {
+    background: #e8f0fe;
+    border-color: #d2e3fc;
+    color: #174ea6;
+  }
+  .pill-orange {
+    background: #fef3e6;
+    border-color: #fde2c4;
+    color: #b05a00;
+  }
+  .pill-status {
+    background: #fef3e6;
+    border-color: #f9cb9c;
+    color: #9c4a00;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+  }
+  .hero h1 {
+    margin: 0;
+    font-size: 22px;
+    line-height: 1.25;
+    letter-spacing: -0.015em;
+    color: var(--fg);
+  }
+  .hero-sub {
+    margin: 0;
+    color: var(--muted);
+    font-size: 13.5px;
+  }
+  .nav-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding-top: 4px;
+  }
+  .btn-primary {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    background: var(--blue);
+    color: #ffffff;
+    border: 1px solid var(--blue);
+    border-radius: 999px;
+    padding: 6px 14px;
+    font-size: 12.5px;
+    font-weight: 600;
+    text-decoration: none;
+    box-shadow: 0 1px 3px rgba(26, 115, 232, 0.25);
+    transition: background 150ms ease, transform 150ms ease, box-shadow 150ms ease;
+  }
+  .btn-primary:hover {
+    background: #1557b0;
+    transform: translateY(-1px);
+    box-shadow: 0 3px 8px rgba(26, 115, 232, 0.28);
+  }
+  .nav-chip {
+    display: inline-flex;
+    align-items: center;
+    font-size: 12px;
+    font-weight: 600;
+    color: #3c4043;
+    background: var(--rail);
+    border: 1px solid var(--bd);
+    border-radius: 999px;
+    padding: 5px 11px;
+    text-decoration: none;
+    transition: background 150ms ease, border-color 150ms ease, color 150ms ease;
+  }
+  .nav-chip:hover {
+    background: #ffffff;
+    border-color: var(--blue-soft);
+    color: var(--blue);
+  }
+  .kpi-strip {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+  }
+  @media (max-width: 860px) {
+    .kpi-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (max-width: 520px) {
+    .kpi-strip { grid-template-columns: minmax(0, 1fr); }
+  }
+  .kpi-card {
+    background: var(--bg);
+    border: 1px solid var(--bd);
+    border-top: 3px solid var(--blue);
+    border-radius: 12px;
+    padding: 11px 13px;
+    box-shadow: var(--shadow);
+    transition: transform 150ms ease, border-color 150ms ease, box-shadow 150ms ease;
+  }
+  .kpi-card.k-red { border-top-color: var(--red); }
+  .kpi-card.k-orange { border-top-color: var(--orange); }
+  .kpi-card.k-yellow { border-top-color: var(--yellow); }
+  .kpi-card:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.06);
+  }
+  .kpi-label {
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--muted);
+  }
+  .kpi-value {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 19px;
+    font-weight: 700;
+    color: var(--fg);
+    margin: 3px 0 2px;
+    font-variant-numeric: tabular-nums;
+  }
+  .kpi-sub {
+    font-size: 11.5px;
+    color: var(--muted);
+  }
+  .card {
+    background: var(--bg);
+    border: 1px solid var(--bd);
+    border-radius: 12px;
+    padding: 14px 18px;
+    box-shadow: var(--shadow);
+  }
+  .section-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+  .section-head h2 {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+  .hint {
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .claim {
+    border: 1px solid var(--bd);
+    border-left: 4px solid var(--orange);
+    background: #ffffff;
+    border-radius: 10px;
+    padding: 12px 15px;
+  }
+  .claim h3 {
+    margin: 0;
+    font-size: 15px;
+    color: var(--fg);
+  }
+  .claim-meta {
+    color: var(--muted);
+    font-size: 12.5px;
+    margin: 5px 0 8px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  .claim p {
+    margin: 6px 0 10px;
+  }
+  .table-scroll {
+    overflow-x: auto;
+    margin: 6px 0 12px;
+  }
+  table {
+    border-collapse: collapse;
+    width: 100%;
+    margin: 0;
+    font-size: 13px;
+  }
+  td, th {
+    border: 1px solid var(--bd);
+    padding: 6px 10px;
+    text-align: left;
+    vertical-align: top;
+    font-variant-numeric: tabular-nums;
+  }
+  th {
+    background: #f8faff;
+    color: #3c4043;
+    font-weight: 700;
+  }
+  tbody tr:nth-child(even) {
+    background: var(--surface);
+  }
+  tbody tr:hover {
+    background: #f1f6fe;
+  }
+  .gallery-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .fig-card {
+    margin: 0;
+    background: var(--surface);
+    border: 1px solid var(--bd);
+    border-radius: 10px;
+    padding: 10px 12px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    transition: border-color 150ms ease, transform 150ms ease, box-shadow 150ms ease;
+  }
+  .fig-card:hover {
+    border-color: var(--blue-soft);
+    transform: translateY(-2px);
+    box-shadow: 0 6px 16px rgba(15, 23, 42, 0.06);
+  }
+  .fig-title-row {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+  .fig-num {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 24px;
+    height: 20px;
+    padding: 0 6px;
+    border-radius: 6px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 11px;
+    font-weight: 700;
+    color: #ffffff;
+    background: var(--blue);
+  }
+  .fig-num.n-red { background: var(--red); }
+  .fig-num.n-orange { background: var(--orange); }
+  .fig-name {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--fg);
+  }
+  .fig-btn {
+    appearance: none;
+    border: 1px solid var(--bd);
+    background: #ffffff;
+    border-radius: 8px;
+    padding: 6px;
+    cursor: zoom-in;
+    display: flex;
+    flex: 1;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    transition: border-color 150ms ease;
+  }
+  .fig-btn:hover {
+    border-color: var(--blue);
+  }
+  .fig-btn img {
+    max-width: 1060px;
+    width: 100%;
+    height: auto;
+    display: block;
+    margin: 0 auto;
+    border-radius: 5px;
+    background: #ffffff;
+  }
+  figcaption {
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.45;
+  }
+  .article-head {
+    border-bottom: 1px solid var(--bd);
+    padding-bottom: 10px;
+    margin-bottom: 12px;
+  }
+  .article-title-group {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+  }
+  .doc-tabs {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 3px;
+    padding: 3px;
+    background: var(--rail);
+    border: 1px solid var(--bd);
+    border-radius: 999px;
+  }
+  .doc-tab {
+    appearance: none;
+    border: none;
+    background: transparent;
+    color: #3c4043;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 4px 11px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: background 150ms ease, color 150ms ease, box-shadow 150ms ease;
+  }
+  .doc-tab:hover {
+    background: #ffffff;
+    color: var(--fg);
+  }
+  .doc-tab.active {
+    background: var(--blue);
+    color: #ffffff;
+    box-shadow: 0 1px 3px rgba(26, 115, 232, 0.25);
+  }
+  .raw-doc-link {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--muted);
+    background: var(--surface);
+    border: 1px solid var(--bd);
+    border-radius: 999px;
+    padding: 3px 10px;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  .raw-doc-link:hover {
+    border-color: var(--blue);
+    color: var(--blue);
+  }
+  .readme-body h1 {
+    margin: 0 0 8px;
+    font-size: 19px;
+    border-bottom: 1px solid var(--bd);
+    padding-bottom: 6px;
+  }
+  .readme-body h2 {
+    margin: 18px 0 6px;
+    font-size: 15.5px;
+    color: var(--fg);
+  }
+  .readme-body h3 {
+    margin: 13px 0 5px;
+    font-size: 14px;
+  }
+  .readme-body p, .readme-body ul, .readme-body ol {
+    margin: 6px 0 10px;
+  }
+  .readme-body li {
+    margin: 3px 0;
+  }
+  .md-hr {
+    border: 0;
+    border-top: 1px solid var(--bd);
+    margin: 16px 0;
+  }
+  .md-quote {
+    margin: 8px 0 12px;
+    padding: 8px 12px;
+    background: #f8faff;
+    border-left: 3px solid var(--blue);
+    border-radius: 0 8px 8px 0;
+    color: #3c4043;
+  }
+  .md-quote p:last-child {
+    margin-bottom: 0;
+  }
+  code {
+    overflow-wrap: anywhere;
+    background: var(--rail);
+    border: 1px solid var(--bd);
+    padding: 1px 5px;
+    border-radius: 4px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.9em;
+  }
+  pre {
+    overflow-x: auto;
+    background: var(--surface);
+    border: 1px solid var(--bd);
+    padding: 10px 12px;
+    border-radius: 8px;
+    margin: 6px 0 12px;
+  }
+  pre code {
+    background: none;
+    border: none;
+    padding: 0;
+    overflow-wrap: normal;
+  }
+  dialog.lightbox {
+    border: 1px solid var(--bd);
+    border-radius: 12px;
+    padding: 12px;
+    max-width: min(94%, 1080px);
+    max-height: 760px;
+    background: #ffffff;
+    box-shadow: 0 20px 48px rgba(15, 23, 42, 0.24);
+  }
+  dialog.lightbox::backdrop {
+    background: rgba(15, 23, 42, 0.52);
+  }
+  .lb-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 8px;
+  }
+  .lb-title {
+    font-size: 13.5px;
+    font-weight: 700;
+    color: var(--fg);
+  }
+  .lb-close {
+    appearance: none;
+    border: 1px solid var(--bd);
+    background: var(--rail);
+    color: var(--fg);
+    border-radius: 999px;
+    padding: 4px 12px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .lb-close:hover {
+    border-color: var(--blue);
+    color: var(--blue);
+  }
+  .lb-img {
+    display: block;
+    max-width: 100%;
+    max-height: 680px;
+    width: auto;
+    height: auto;
+    margin: 0 auto;
+    border-radius: 8px;
+    border: 1px solid var(--bd);
+  }
 </style>
 </head>
 <body>
-<nav aria-label="Evidence">
-  <a href="PAPER_REPORT.md">Paper report</a>
-  <a href="NOTES.md">Audit notes</a>
-  <a href="figures/pinn_gan_table2_summary.csv">Table 2 summary CSV</a>
-  <a href="figures/pinn_gan_causal_ablation_summary.csv">Causal ablation CSV</a>
-</nav>
-<main>
-  <div id="readme">Loading logbook…</div>
-  <h2>Claims</h2>
-  <div id="claims" aria-live="polite"></div>
-  <figure>
-    <img src="figures/pinn_gan_table2_mse_comparison.png" alt="Table 2 validation solution MSE across Laplace and Klein-Gordon fits">
-    <figcaption>24-fit Table 2 validation solution MSE comparison on Laplace (lap1) and Klein-Gordon (kle).</figcaption>
-  </figure>
-  <figure>
-    <img src="figures/pinn_gan_rollback_diagnostics.png" alt="Generator rollback triggers, inner steps, and failure trajectories" loading="lazy">
-    <figcaption>Rollback diagnostics showing >1 step behavior and kle/LSGAN seed-2 divergence.</figcaption>
-  </figure>
-  <figure>
-    <img src="figures/pinn_gan_causal_ablation.png" alt="Causal ablation separating 20x step budget from rollback rules" loading="lazy">
-    <figcaption>42-fit causal ablation isolating matched 20:20 inner-step budgets versus strict vs upstream rollback.</figcaption>
-  </figure>
+<div class="g-bar" aria-hidden="true"></div>
+<main class="page">
+  <header class="hero">
+    <div class="hero-top">
+      <div class="pill-row">
+        <span class="pill pill-blue">NeurIPS 2026 Reproduction</span>
+        <span class="pill pill-mono">arXiv:2605.15959</span>
+        <span class="pill pill-orange">Table 2 · Appendix H.3.3</span>
+      </div>
+      <span class="pill pill-status">INCONCLUSIVE · 24 Primary + 18 Ablations</span>
+    </div>
+    <h1>PINN-GAN + NTK Rollback</h1>
+    <p class="hero-sub">Multi-seed NVIDIA T4 reproduction of Table 2 on Laplace and Klein-Gordon (24 fits) plus 18 causal ablations isolating the 20× inner-step budget and upstream &gt;1 generator rollback rule.</p>
+    <nav class="nav-bar" aria-label="Evidence">
+      <a class="btn-primary" href="https://huggingface.co/spaces/tjunjie1408/neurips26-explainer-2605.15959" target="_blank" rel="noopener">Interactive Explainer ↗</a>
+      <a class="nav-chip" href="https://huggingface.co/datasets/tjunjie1408/neurips26-repro-2605.15959-pinn-gan" target="_blank" rel="noopener">Open Artifact Dataset ↗</a>
+      <a class="nav-chip" href="PAPER_REPORT.md" data-doc="PAPER_REPORT.md">Paper report</a>
+      <a class="nav-chip" href="NOTES.md" data-doc="NOTES.md">Audit notes</a>
+      <a class="nav-chip" href="submission.yaml">submission.yaml</a>
+      <a class="nav-chip" href="claims/pinn_gan_table2/results.json">results.json</a>
+      <a class="nav-chip" href="figures/pinn_gan_table2_summary.csv">Table 2 CSV</a>
+      <a class="nav-chip" href="figures/pinn_gan_causal_ablation_summary.csv">Ablation CSV</a>
+    </nav>
+  </header>
+
+  <section class="kpi-strip" aria-label="Key reproduced metrics">
+    <div class="kpi-card">
+      <div class="kpi-label">Matched 20/20 vs RB</div>
+      <div class="kpi-value">8.43× / 3.12×</div>
+      <div class="kpi-sub">20/20 no-RB beats RB on lap1 &amp; kle LSGAN</div>
+    </div>
+    <div class="kpi-card k-red">
+      <div class="kpi-label">kle / LSGAN Seed-2</div>
+      <div class="kpi-value">2.50× worse</div>
+      <div class="kpi-sub">3.92e−3 vs 1.56e−3 · 54.7%–59.7% misses</div>
+    </div>
+    <div class="kpi-card k-orange">
+      <div class="kpi-label">Strict ≥0 Freeze Rate</div>
+      <div class="kpi-value">78.7%–99.9%</div>
+      <div class="kpi-sub">Stalls G=0 · collapses lap1 GAN &amp; kle LSGAN</div>
+    </div>
+    <div class="kpi-card k-yellow">
+      <div class="kpi-label">kle / GAN Rollback Gain</div>
+      <div class="kpi-value">1,270×</div>
+      <div class="kpi-sub">Only arm with large matched-budget RB win</div>
+    </div>
+  </section>
+
+  <section class="card" aria-labelledby="claims-heading">
+    <div class="section-head">
+      <h2 id="claims-heading">Claim &amp; Measured Quantities</h2>
+      <span class="hint">Loaded live from submission.yaml &amp; results.json</span>
+    </div>
+    <div id="claims" aria-live="polite"></div>
+  </section>
+
+  <section class="card" aria-labelledby="figures-heading">
+    <div class="section-head">
+      <h2 id="figures-heading">Reproduced Figures</h2>
+      <span class="hint">Click any plot to enlarge</span>
+    </div>
+    <div class="gallery-grid">
+      <figure class="fig-card">
+        <div class="fig-title-row">
+          <span class="fig-num">01</span>
+          <span class="fig-name">Table 2 Validation Solution MSE (Laplace &amp; Klein-Gordon)</span>
+        </div>
+        <button class="fig-btn" type="button" data-zoom="figures/pinn_gan_table2_mse_comparison.png" data-caption="24-fit Table 2 validation solution MSE comparison on Laplace (lap1) and Klein-Gordon (kle).">
+          <img src="figures/pinn_gan_table2_mse_comparison.png" alt="Table 2 validation solution MSE across Laplace and Klein-Gordon fits">
+        </button>
+        <figcaption>24-fit Table 2 validation solution MSE comparison on Laplace (lap1) and Klein-Gordon (kle) across seeds 0, 1, and 2.</figcaption>
+      </figure>
+      <figure class="fig-card">
+        <div class="fig-title-row">
+          <span class="fig-num n-red">02</span>
+          <span class="fig-name">Rollback Diagnostics &amp; Upstream &gt;1 Miss Rate</span>
+        </div>
+        <button class="fig-btn" type="button" data-zoom="figures/pinn_gan_rollback_diagnostics.png" data-caption="Rollback diagnostics showing >1 step behavior and kle/LSGAN seed-2 divergence.">
+          <img src="figures/pinn_gan_rollback_diagnostics.png" alt="Generator rollback triggers, inner steps, and failure trajectories" loading="lazy">
+        </button>
+        <figcaption>Rollback diagnostics showing upstream &gt;1 step omissions (54.7%–59.7% misses) and kle/LSGAN seed-2 divergence.</figcaption>
+      </figure>
+      <figure class="fig-card">
+        <div class="fig-title-row">
+          <span class="fig-num n-orange">03</span>
+          <span class="fig-name">42-Fit Causal Ablation: 20× Step Budget vs Strict Rollback</span>
+        </div>
+        <button class="fig-btn" type="button" data-zoom="figures/pinn_gan_causal_ablation.png" data-caption="42-fit causal ablation isolating matched 20:20 inner-step budgets versus strict vs upstream rollback.">
+          <img src="figures/pinn_gan_causal_ablation.png" alt="Causal ablation separating 20x step budget from rollback rules" loading="lazy">
+        </button>
+        <figcaption>42-fit causal ablation isolating matched 20:20 inner-step budgets versus strict (&ge;0) versus upstream (&gt;1) rollback.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="card" id="article-card" aria-labelledby="logbook-heading">
+    <div class="section-head article-head">
+      <div class="article-title-group">
+        <h2 id="logbook-heading">Articles &amp; Audit Notes</h2>
+        <div class="doc-tabs" role="tablist" aria-label="Reproduction documents">
+          <button class="doc-tab active" type="button" role="tab" aria-selected="true" data-doc-tab="README.md">Overview (README.md)</button>
+          <button class="doc-tab" type="button" role="tab" aria-selected="false" data-doc-tab="PAPER_REPORT.md">Paper Report (PAPER_REPORT.md)</button>
+          <button class="doc-tab" type="button" role="tab" aria-selected="false" data-doc-tab="NOTES.md">Audit Notes (NOTES.md)</button>
+        </div>
+      </div>
+      <a class="raw-doc-link" id="raw-doc-link" href="README.md" target="_blank" rel="noopener">Raw README.md ↗</a>
+    </div>
+    <div id="readme" class="readme-body">Loading article…</div>
+  </section>
 </main>
 <script>
 const LIST_ITEM = /^(\s*)([-*+]|\d+[.)])\s+(.*)$/;
 const FENCE = /^\s*(`{3,}|~{3,})\s*([\w+-]*)/;
 const HEADING = /^(#{1,6})\s+(.+?)(?:\s+#+)?\s*$/;
+const HR_LINE = /^\s*([-*_])(?:\s*\1){2,}\s*$/;
+const QUOTE_LINE = /^\s*>\s?(.*)$/;
+const TABLE_SEP = /^\s*\|?\s*:?-{2,}:?(?:\s*\|\s*:?-{2,}:?)+\s*\|?\s*$/;
 const INLINE = /`([^`]+)`|\*\*(.+?)\*\*|\[([^\]]+)\]\(([^()\s]+)\)|\*(?!\s)([^*]+?)\*|_(?!\s)([^_]+?)_(?!\w)/g;
+const DOC_FILES = new Set(["README.md", "PAPER_REPORT.md", "NOTES.md"]);
 
 function isRenderedHtml(text, contentType = "") {
   return /text\/html/i.test(contentType)
     || /^\s*<(?:!doctype|head\b|html\b|div\b[^>]*class=["'][^"']*container)/i.test(text);
 }
 function indentOf(line) { return line.match(/^\s*/)[0].replace(/\t/g, "    ").length; }
-function isBlockStart(line) { return FENCE.test(line) || HEADING.test(line) || LIST_ITEM.test(line); }
+function isTableStart(lines, i) {
+  return i + 1 < lines.length && lines[i].includes("|") && TABLE_SEP.test(lines[i + 1]);
+}
+function isBlockStart(line, lines, i) {
+  return FENCE.test(line) || HEADING.test(line) || HR_LINE.test(line) || QUOTE_LINE.test(line)
+    || LIST_ITEM.test(line) || (lines ? isTableStart(lines, i) : false);
+}
+
+function splitTableRow(line) {
+  let s = line.trim();
+  if (s.startsWith("|")) s = s.slice(1);
+  if (s.endsWith("|") && !s.endsWith("\\|")) s = s.slice(0, -1);
+  const cells = [];
+  let cur = "", inCode = false;
+  for (let k = 0; k < s.length; k++) {
+    const ch = s[k];
+    if (ch === "\\" && k + 1 < s.length && s[k + 1] === "|") { cur += "|"; k++; continue; }
+    if (ch === "`") { inCode = !inCode; cur += ch; continue; }
+    if (ch === "|" && !inCode) { cells.push(cur.trim()); cur = ""; continue; }
+    cur += ch;
+  }
+  cells.push(cur.trim());
+  return cells;
+}
+
+function parseAligns(sepLine) {
+  return splitTableRow(sepLine).map(c => {
+    const t = c.trim();
+    if (t.startsWith(":") && t.endsWith(":")) return "center";
+    if (t.endsWith(":")) return "right";
+    return "left";
+  });
+}
+
+function slugify(text) {
+  return text.toLowerCase().replace(/`([^`]*)`/g, "$1").replace(/[^a-z0-9\s-]/g, "")
+    .trim().replace(/\s+/g, "-");
+}
 
 function parseList(lines, start, indent) {
   const ordered = /\d/.test(lines[start].match(LIST_ITEM)[2]);
@@ -118,11 +727,29 @@ function parseMarkdown(source) {
       blocks.push({ type: "code", lang: fence[2], text: body.join("\n") });
       continue;
     }
+    if (HR_LINE.test(line)) { blocks.push({ type: "hr" }); i++; continue; }
     const heading = line.match(HEADING);
     if (heading) { blocks.push({ type: "heading", level: heading[1].length, text: heading[2] }); i++; continue; }
+    if (QUOTE_LINE.test(line)) {
+      const qLines = [];
+      while (i < lines.length && QUOTE_LINE.test(lines[i])) qLines.push(lines[i++].match(QUOTE_LINE)[1]);
+      blocks.push({ type: "blockquote", blocks: parseMarkdown(qLines.join("\n")) });
+      continue;
+    }
+    if (isTableStart(lines, i)) {
+      const headers = splitTableRow(lines[i]);
+      const aligns = parseAligns(lines[i + 1]);
+      i += 2;
+      const rows = [];
+      while (i < lines.length && lines[i].trim() && lines[i].includes("|") && !FENCE.test(lines[i]) && !HEADING.test(lines[i])) {
+        rows.push(splitTableRow(lines[i++]));
+      }
+      blocks.push({ type: "table", headers, aligns, rows });
+      continue;
+    }
     if (LIST_ITEM.test(line)) { const [list, next] = parseList(lines, i, indentOf(line)); blocks.push(list); i = next; continue; }
     const paragraph = [];
-    while (i < lines.length && lines[i].trim() && !(paragraph.length && isBlockStart(lines[i]))) paragraph.push(lines[i++].trim());
+    while (i < lines.length && lines[i].trim() && !(paragraph.length && isBlockStart(lines[i], lines, i))) paragraph.push(lines[i++].trim());
     blocks.push({ type: "paragraph", text: paragraph.join(" ") });
   }
   return blocks;
@@ -223,6 +850,9 @@ function appendSanitizedChildren(target, source) {
       appendSanitizedChildren(link, child); target.appendChild(link); continue;
     }
     const clean = document.createElement(tag.toLowerCase());
+    if (/^H[1-6]$/.test(tag) && child.hasAttribute("id")) clean.id = child.getAttribute("id");
+    if (tag === "BLOCKQUOTE") clean.className = "md-quote";
+    if (tag === "HR") clean.className = "md-hr";
     if (tag === "CODE") {
       const lang = [...child.classList].find(n => /^language-[\w+-]+$/.test(n));
       if (lang) clean.className = lang;
@@ -230,7 +860,15 @@ function appendSanitizedChildren(target, source) {
       const start = parseInt(child.getAttribute("start"), 10);
       if (Number.isFinite(start)) clean.start = start;
     }
-    appendSanitizedChildren(clean, child); target.appendChild(clean);
+    appendSanitizedChildren(clean, child);
+    if (tag === "TABLE") {
+      const wrap = document.createElement("div");
+      wrap.className = "table-scroll";
+      wrap.appendChild(clean);
+      target.appendChild(wrap);
+    } else {
+      target.appendChild(clean);
+    }
   }
 }
 function renderSafeHtml(parent, html) {
@@ -261,10 +899,37 @@ function renderList(parent, list) {
     for (const c of item.children) renderList(li, c);
   }
 }
+function renderTable(parent, tbl) {
+  const wrap = add(parent, "div", undefined, "table-scroll");
+  const table = add(wrap, "table");
+  const head = add(add(table, "thead"), "tr");
+  for (let j = 0; j < tbl.headers.length; j++) {
+    const th = add(head, "th"); th.scope = "col";
+    if (tbl.aligns[j] && tbl.aligns[j] !== "left") th.style.textAlign = tbl.aligns[j];
+    renderInline(th, parseInline(tbl.headers[j]));
+  }
+  const body = add(table, "tbody");
+  for (const row of tbl.rows) {
+    const tr = add(body, "tr");
+    for (let j = 0; j < tbl.headers.length; j++) {
+      const td = add(tr, "td");
+      if (tbl.aligns[j] && tbl.aligns[j] !== "left") td.style.textAlign = tbl.aligns[j];
+      renderInline(td, parseInline(row[j] ?? ""));
+    }
+  }
+}
 function renderMarkdown(parent, blocks) {
   for (const b of blocks) {
-    if (b.type === "heading") renderInline(add(parent, "h" + b.level), parseInline(b.text));
+    if (b.type === "heading") {
+      const h = add(parent, "h" + b.level);
+      const id = slugify(b.text);
+      if (id) h.id = id;
+      renderInline(h, parseInline(b.text));
+    }
     else if (b.type === "paragraph") renderInline(add(parent, "p"), parseInline(b.text));
+    else if (b.type === "hr") add(parent, "hr", undefined, "md-hr");
+    else if (b.type === "blockquote") renderMarkdown(add(parent, "blockquote", undefined, "md-quote"), b.blocks);
+    else if (b.type === "table") renderTable(parent, b);
     else if (b.type === "code") { const c = add(add(parent, "pre"), "code", b.text); if (b.lang) c.className = "language-" + b.lang; }
     else renderList(parent, b);
   }
@@ -288,18 +953,98 @@ function renderQuantities(section, quantities) {
   }
 }
 
-window.addEventListener("DOMContentLoaded", async () => {
-  const intro = document.getElementById("readme");
-  try {
-    const readme = await readDocument("README.md");
-    if (isRenderedHtml(readme.text, readme.contentType)) renderSafeHtml(intro, readme.text);
-    else { intro.replaceChildren(); renderMarkdown(intro, parseMarkdown(readme.text)); }
-  } catch {
-    intro.replaceChildren();
-    const note = add(intro, "p", "Read the reproduction overview in ");
-    add(note, "a", "README.md").setAttribute("href", "README.md");
-    note.appendChild(document.createTextNode("."));
+function setupLightbox() {
+  const dlg = add(document.body, "dialog", undefined, "lightbox");
+  const head = add(dlg, "div", undefined, "lb-head");
+  const title = add(head, "span", "", "lb-title");
+  const closeBtn = add(head, "button", "Close", "lb-close");
+  closeBtn.type = "button";
+  const img = add(dlg, "img", undefined, "lb-img");
+  closeBtn.addEventListener("click", () => dlg.close());
+  dlg.addEventListener("click", ev => { if (ev.target === dlg) dlg.close(); });
+  for (const btn of document.querySelectorAll("[data-zoom]")) {
+    btn.addEventListener("click", () => {
+      img.src = btn.getAttribute("data-zoom");
+      img.alt = btn.querySelector("img")?.alt || "";
+      title.textContent = btn.getAttribute("data-caption") || "";
+      if (typeof dlg.showModal === "function") dlg.showModal();
+    });
   }
+}
+
+window.addEventListener("DOMContentLoaded", async () => {
+  setupLightbox();
+  const intro = document.getElementById("readme");
+  const rawLink = document.getElementById("raw-doc-link");
+  const docCard = document.getElementById("article-card");
+  const docCache = new Map();
+
+  async function showDoc(docName, { anchor = "", scroll = false, pushHash = true } = {}) {
+    const target = DOC_FILES.has(docName) ? docName : "README.md";
+    for (const btn of document.querySelectorAll("[data-doc-tab]")) {
+      const on = btn.getAttribute("data-doc-tab") === target;
+      btn.classList.toggle("active", on);
+      btn.setAttribute("aria-selected", on ? "true" : "false");
+    }
+    if (rawLink) {
+      rawLink.setAttribute("href", target);
+      rawLink.textContent = `Raw ${target} ↗`;
+    }
+    try {
+      if (!docCache.has(target)) docCache.set(target, await readDocument(target));
+      const doc = docCache.get(target);
+      if (isRenderedHtml(doc.text, doc.contentType)) renderSafeHtml(intro, doc.text);
+      else { intro.replaceChildren(); renderMarkdown(intro, parseMarkdown(doc.text)); }
+    } catch {
+      intro.replaceChildren();
+      const note = add(intro, "p", "Read the article in ");
+      add(note, "a", target).setAttribute("href", target);
+      note.appendChild(document.createTextNode("."));
+    }
+    if (pushHash) {
+      const nextHash = anchor ? `#doc=${target}&sec=${anchor}` : `#doc=${target}`;
+      if (location.hash !== nextHash) history.replaceState(null, "", nextHash);
+    }
+    if (scroll) {
+      const secEl = anchor ? document.getElementById(anchor) : null;
+      (secEl || docCard)?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  }
+
+  for (const btn of document.querySelectorAll("[data-doc-tab]")) {
+    btn.addEventListener("click", () => showDoc(btn.getAttribute("data-doc-tab"), { scroll: false }));
+  }
+  for (const chip of document.querySelectorAll("[data-doc]")) {
+    chip.addEventListener("click", ev => {
+      if (ev.button !== 0 || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;
+      ev.preventDefault();
+      showDoc(chip.getAttribute("data-doc"), { scroll: true });
+    });
+  }
+  intro.addEventListener("click", ev => {
+    if (ev.button !== 0 || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;
+    const link = ev.target.closest("a");
+    if (!link) return;
+    const href = link.getAttribute("href") || "";
+    const m = href.match(/^(README\.md|PAPER_REPORT\.md|NOTES\.md)(?:#([\w-]+))?$/i);
+    if (m) {
+      ev.preventDefault();
+      const matched = [...DOC_FILES].find(d => d.toLowerCase() === m[1].toLowerCase()) || "README.md";
+      showDoc(matched, { anchor: m[2] || "", scroll: true });
+    }
+  });
+  window.addEventListener("hashchange", () => {
+    const m = location.hash.match(/^#doc=(README\.md|PAPER_REPORT\.md|NOTES\.md)(?:&sec=([\w-]+))?$/i);
+    if (m) showDoc(m[1], { anchor: m[2] || "", scroll: true, pushHash: false });
+  });
+
+  const initMatch = location.hash.match(/^#doc=(README\.md|PAPER_REPORT\.md|NOTES\.md)(?:&sec=([\w-]+))?$/i);
+  await showDoc(initMatch ? initMatch[1] : "README.md", {
+    anchor: initMatch?.[2] || "",
+    scroll: Boolean(initMatch),
+    pushHash: false,
+  });
+
   const box = document.getElementById("claims");
   try {
     const claims = parseClaims(await read("submission.yaml"));
