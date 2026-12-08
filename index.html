@@ -7,25 +7,31 @@
 <style>
   :root {
     color-scheme: light;
-    --bg: #ffffff;
-    --fg: #202124;
-    --muted: #5f6368;
-    --surface: #f8fafc;
-    --rail: #f1f3f4;
-    --bd: #e2e8f0;
-    --blue: #1a73e8;
-    --blue-soft: #4285f4;
-    --red: #ea4335;
-    --orange: #fa7b17;
-    --yellow: #fbbc04;
-    --ok-bg: #e6f4ea;
-    --ok-fg: #137333;
-    --warn-bg: #fef7e0;
-    --warn-fg: #b06000;
-    --bad-bg: #fce8e6;
-    --bad-fg: #c5221f;
-    --link: #1a73e8;
-    --shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 4px 12px rgba(15, 23, 42, 0.03);
+    --bg: #f6f3ec;
+    --card: #fcfaf6;
+    --fg: #1b1f24;
+    --muted: #5c6066;
+    --bd: #e2ddd2;
+    --bd-strong: #cfc8ba;
+    --ink: #131c2e;
+    --ink-soft: #1f2b42;
+    --ink-fg: #f8f5ef;
+    --ink-muted: #b8c1d1;
+    --cobalt: #2563eb;
+    --terracotta: #d9483b;
+    --ochre: #d97706;
+    --gold: #eab308;
+    --sage: #15803d;
+    --ok-bg: #e7f4eb;
+    --ok-fg: #146c32;
+    --warn-bg: #fef3dc;
+    --warn-fg: #9a5200;
+    --bad-bg: #fbe9e7;
+    --bad-fg: #b92d1f;
+    --serif: Georgia, "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Cambria, serif;
+    --sans: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    --shadow: 0 2px 6px rgba(19, 28, 46, 0.05), 0 10px 24px rgba(19, 28, 46, 0.04);
   }
   * { box-sizing: border-box; }
   html, body {
@@ -33,246 +39,409 @@
     padding: 0;
     background: var(--bg);
     color: var(--fg);
-    font-family: "Google Sans", "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+    font-family: var(--sans);
     font-size: 14.5px;
-    line-height: 1.62;
+    line-height: 1.6;
   }
-  .g-bar {
+  .accent-bar {
     height: 3px;
     width: 100%;
-    background: linear-gradient(90deg, #4285f4 0 25%, #ea4335 25% 50%, #fa7b17 50% 75%, #fbbc04 75% 100%);
+    background: linear-gradient(90deg, var(--cobalt) 0 25%, var(--terracotta) 25% 50%, var(--ochre) 50% 75%, var(--sage) 75% 100%);
   }
   .page {
-    max-width: 1120px;
+    max-width: 1160px;
     margin: 0 auto;
-    padding: 18px 20px 38px;
+    padding: 20px 22px 44px;
     display: flex;
     flex-direction: column;
-    gap: 16px;
+    gap: 18px;
   }
-  a { color: var(--link); }
+  a { color: var(--cobalt); text-decoration-thickness: 1px; text-underline-offset: 2px; }
+
+  /* Dark-Ink Split Editorial Hero */
   .hero {
-    background: linear-gradient(135deg, #ffffff 0%, #f8faff 62%, #fffbf2 100%);
-    border: 1px solid var(--bd);
-    border-radius: 14px;
-    padding: 20px 22px;
-    box-shadow: var(--shadow);
+    background: radial-gradient(circle at 88% 14%, rgba(37, 99, 235, 0.22), transparent 44%),
+                linear-gradient(135deg, var(--ink) 0%, #19253b 100%);
+    color: var(--ink-fg);
+    border-radius: 16px;
+    padding: 24px 26px;
+    box-shadow: 0 12px 32px rgba(19, 28, 46, 0.16);
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.95fr);
+    gap: 24px;
+    align-items: center;
+  }
+  @media (max-width: 880px) {
+    .hero { grid-template-columns: minmax(0, 1fr); padding: 20px; }
+  }
+  .hero-copy {
     display: flex;
     flex-direction: column;
-    gap: 11px;
-  }
-  .hero-top {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
+    gap: 13px;
   }
   .pill-row {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 6px;
+    gap: 7px;
   }
   .pill {
     display: inline-flex;
     align-items: center;
-    gap: 5px;
-    font-size: 11.5px;
+    font-size: 11px;
     font-weight: 600;
-    padding: 2px 10px;
+    letter-spacing: 0.03em;
+    padding: 3px 10px;
     border-radius: 999px;
-    border: 1px solid var(--bd);
-    background: #ffffff;
-    color: var(--muted);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    background: rgba(255, 255, 255, 0.08);
+    color: var(--ink-muted);
     white-space: nowrap;
   }
-  .pill-mono {
-    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  }
-  .pill-blue {
-    background: #e8f0fe;
-    border-color: #d2e3fc;
-    color: #174ea6;
-  }
-  .pill-orange {
-    background: #fef3e6;
-    border-color: #fde2c4;
-    color: #b05a00;
+  .pill-mono { font-family: var(--mono); }
+  .pill-verified {
+    background: rgba(34, 197, 94, 0.16);
+    border-color: rgba(74, 222, 128, 0.42);
+    color: #bbf7d0;
+    font-weight: 700;
+    letter-spacing: 0.04em;
   }
   .pill-status {
-    background: #fef7e0;
-    border-color: #fde293;
-    color: #b06000;
+    background: rgba(245, 158, 11, 0.18);
+    border-color: rgba(251, 191, 36, 0.46);
+    color: #fde68a;
     font-weight: 700;
-    letter-spacing: 0.02em;
+    letter-spacing: 0.04em;
   }
   .hero h1 {
     margin: 0;
-    font-size: 24px;
-    line-height: 1.26;
+    font-family: var(--serif);
+    font-size: 31px;
+    font-weight: 700;
+    line-height: 1.18;
     letter-spacing: -0.015em;
-    color: var(--fg);
+    color: #ffffff;
+  }
+  @media (max-width: 600px) {
+    .hero h1 { font-size: 25px; }
   }
   .hero-sub {
     margin: 0;
-    color: #3c4043;
-    font-size: 14.5px;
-    max-width: 82ch;
+    font-size: 15px;
+    line-height: 1.58;
+    color: #d7dfec;
+    max-width: 54ch;
   }
   .nav-bar {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: 8px;
-    padding-top: 4px;
+    padding-top: 2px;
   }
   .btn-primary {
     display: inline-flex;
     align-items: center;
     gap: 5px;
-    background: var(--blue);
-    color: #ffffff;
-    border: 1px solid var(--blue);
+    background: #ffffff;
+    color: var(--ink);
+    border: 1px solid #ffffff;
     border-radius: 999px;
-    padding: 6px 14px;
+    padding: 7px 15px;
     font-size: 12.5px;
-    font-weight: 600;
+    font-weight: 700;
     text-decoration: none;
-    box-shadow: 0 1px 3px rgba(26, 115, 232, 0.25);
-    transition: background 150ms ease, transform 150ms ease, box-shadow 150ms ease;
+    transition: transform 140ms ease, background 140ms ease;
   }
   .btn-primary:hover {
-    background: #1557b0;
+    background: #eef4ff;
     transform: translateY(-1px);
-    box-shadow: 0 3px 8px rgba(26, 115, 232, 0.28);
   }
   .nav-chip {
     display: inline-flex;
     align-items: center;
     font-size: 12px;
     font-weight: 600;
-    color: #3c4043;
-    background: var(--rail);
-    border: 1px solid var(--bd);
+    color: #e2e8f0;
+    background: rgba(255, 255, 255, 0.09);
+    border: 1px solid rgba(255, 255, 255, 0.18);
     border-radius: 999px;
-    padding: 5px 11px;
+    padding: 5px 12px;
     text-decoration: none;
-    transition: background 150ms ease, border-color 150ms ease, color 150ms ease;
+    transition: background 140ms ease, border-color 140ms ease, color 140ms ease;
   }
   .nav-chip:hover {
+    background: rgba(255, 255, 255, 0.18);
+    border-color: rgba(255, 255, 255, 0.42);
+    color: #ffffff;
+  }
+
+  .hero-plate {
     background: #ffffff;
-    border-color: var(--blue-soft);
-    color: var(--blue);
-  }
-  .kpi-strip {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 10px;
-  }
-  @media (max-width: 860px) {
-    .kpi-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  }
-  @media (max-width: 520px) {
-    .kpi-strip { grid-template-columns: minmax(0, 1fr); }
-  }
-  .kpi-card {
-    background: var(--bg);
-    border: 1px solid var(--bd);
-    border-top: 3px solid var(--blue);
-    border-radius: 12px;
-    padding: 12px 14px;
-    box-shadow: var(--shadow);
-    transition: transform 150ms ease, border-color 150ms ease, box-shadow 150ms ease;
-  }
-  .kpi-card.k-red { border-top-color: var(--red); }
-  .kpi-card.k-orange { border-top-color: var(--orange); }
-  .kpi-card.k-yellow { border-top-color: var(--yellow); }
-  .kpi-card:hover {
-    transform: translateY(-1px);
-    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.06);
-  }
-  .kpi-label {
-    font-size: 11.5px;
-    font-weight: 600;
-    color: var(--muted);
-  }
-  .kpi-value {
-    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    font-size: 19px;
-    font-weight: 700;
     color: var(--fg);
-    margin: 3px 0 2px;
-    font-variant-numeric: tabular-nums;
-  }
-  .kpi-sub {
-    font-size: 12px;
-    color: var(--muted);
-  }
-  .card {
-    background: var(--bg);
-    border: 1px solid var(--bd);
     border-radius: 12px;
-    padding: 18px 22px;
-    box-shadow: var(--shadow);
+    padding: 10px 12px 11px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.24);
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
   }
-  .section-head {
+  .plate-head {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 8px;
-    margin-bottom: 12px;
+    gap: 6px;
+    font-size: 11.5px;
+    color: var(--muted);
   }
-  .section-head h2, .article-sec h2 {
+  .plate-tag {
+    font-family: var(--mono);
+    font-weight: 700;
+    color: var(--ink);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+  .plate-csv {
+    display: flex;
+    gap: 8px;
+    font-family: var(--mono);
+    font-size: 11px;
+  }
+  .fig-btn {
+    appearance: none;
+    border: 1px solid var(--bd);
+    background: #ffffff;
+    border-radius: 8px;
+    padding: 5px;
+    cursor: zoom-in;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    transition: border-color 140ms ease;
+  }
+  .fig-btn:hover { border-color: var(--cobalt); }
+  .fig-btn img {
+    max-width: 100%;
+    width: 100%;
+    height: auto;
+    display: block;
+    border-radius: 4px;
+    background: #ffffff;
+  }
+  .plate-cap {
     margin: 0;
-    font-size: 17.5px;
+    font-size: 12px;
+    line-height: 1.42;
+    color: var(--muted);
+  }
+
+  /* 4-Stat Strip */
+  .stat-strip {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+  }
+  @media (max-width: 860px) {
+    .stat-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (max-width: 520px) {
+    .stat-strip { grid-template-columns: minmax(0, 1fr); }
+  }
+  .stat-card {
+    background: var(--card);
+    border: 1px solid var(--bd);
+    border-top: 3px solid var(--cobalt);
+    border-radius: 12px;
+    padding: 13px 15px;
+    box-shadow: var(--shadow);
+  }
+  .stat-card.s-red { border-top-color: var(--terracotta); }
+  .stat-card.s-ochre { border-top-color: var(--ochre); }
+  .stat-card.s-sage { border-top-color: var(--sage); }
+  .stat-kicker {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--muted);
+  }
+  .stat-val {
+    font-family: var(--serif);
+    font-size: 25px;
+    font-weight: 700;
+    line-height: 1.18;
+    color: var(--ink);
+    margin: 5px 0 3px;
+    font-variant-numeric: tabular-nums;
+  }
+  .stat-sub {
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+  /* Shared Editorial Cards & Proportion Visuals */
+  .card {
+    background: var(--card);
+    border: 1px solid var(--bd);
+    border-radius: 14px;
+    padding: 18px 22px;
+    box-shadow: var(--shadow);
+  }
+  .sec-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 14px;
+  }
+  .sec-head h2 {
+    margin: 0;
+    font-family: var(--serif);
+    font-size: 20px;
     font-weight: 700;
     letter-spacing: -0.01em;
-    color: var(--fg);
-  }
-  .article-sec h2 {
-    margin-bottom: 10px;
-  }
-  .article-sec h3 {
-    margin: 16px 0 8px;
-    font-size: 15px;
-    font-weight: 700;
-    color: var(--fg);
-  }
-  .article-prose p {
-    margin: 0 0 12px;
-    font-size: 15px;
-    line-height: 1.66;
-    color: var(--fg);
-    max-width: 82ch;
-  }
-  .article-prose p:last-child {
-    margin-bottom: 0;
-  }
-  .article-prose ul {
-    margin: 6px 0 12px;
-    padding-left: 20px;
-    max-width: 82ch;
-  }
-  .article-prose li {
-    margin: 5px 0;
-    font-size: 14.5px;
-    line-height: 1.6;
-  }
-  .callout-note {
-    margin: 12px 0;
-    padding: 11px 14px;
-    background: #f8faff;
-    border-left: 3px solid var(--blue);
-    border-radius: 0 8px 8px 0;
-    font-size: 14px;
-    color: #3c4043;
-    max-width: 82ch;
+    color: var(--ink);
   }
   .hint {
     font-size: 12px;
     color: var(--muted);
+  }
+  .bar-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px 26px;
+  }
+  @media (max-width: 780px) {
+    .bar-grid { grid-template-columns: minmax(0, 1fr); }
+  }
+  .bar-group-title {
+    margin: 0 0 10px;
+    font-size: 12px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--muted);
+  }
+  .bar-row {
+    margin-bottom: 10px;
+  }
+  .bar-row:last-child { margin-bottom: 0; }
+  .bar-meta {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 12.5px;
+    margin-bottom: 4px;
+  }
+  .bar-name { color: var(--fg); font-weight: 600; }
+  .bar-num { font-family: var(--mono); font-size: 12px; color: var(--ink); font-weight: 700; white-space: nowrap; }
+  .track {
+    height: 10px;
+    width: 100%;
+    background: #ebe6db;
+    border-radius: 999px;
+    overflow: hidden;
+  }
+  .fill {
+    height: 100%;
+    border-radius: 999px;
+    background: var(--cobalt);
+  }
+  .fill.f-red { background: var(--terracotta); }
+  .fill.f-ochre { background: var(--ochre); }
+  .fill.f-sage { background: var(--sage); }
+  .fill.f-slate { background: #94a3b8; }
+
+  /* Alternating Visual Story Spreads */
+  .spread-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .spread {
+    background: var(--card);
+    border: 1px solid var(--bd);
+    border-radius: 14px;
+    padding: 16px 20px;
+    box-shadow: var(--shadow);
+    display: grid;
+    grid-template-columns: minmax(0, 1.32fr) minmax(0, 0.9fr);
+    gap: 22px;
+    align-items: center;
+  }
+  .spread-rev {
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.32fr);
+  }
+  @media (max-width: 840px) {
+    .spread, .spread-rev { grid-template-columns: minmax(0, 1fr); }
+    .spread-rev .spread-media { order: -1; }
+  }
+  .spread-media {
+    background: #ffffff;
+    border: 1px solid var(--bd);
+    border-radius: 10px;
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+  .spread-copy {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .spread-eyebrow {
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--terracotta);
+  }
+  .spread-eyebrow.c-blue { color: var(--cobalt); }
+  .spread-eyebrow.c-ochre { color: var(--ochre); }
+  .spread-copy h2 {
+    margin: 0;
+    font-family: var(--serif);
+    font-size: 20px;
+    font-weight: 700;
+    line-height: 1.24;
+    color: var(--ink);
+  }
+  .spread-copy p {
+    margin: 0;
+    font-size: 14.5px;
+    line-height: 1.6;
+    color: #2b3036;
+  }
+  .mini-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding-top: 2px;
+  }
+  .mini-pill {
+    font-family: var(--mono);
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--ink);
+    background: #f1ede4;
+    border: 1px solid var(--bd);
+    border-radius: 6px;
+    padding: 3px 8px;
+  }
+
+  /* Compact Bottom Split: Scorecard + Scope & Replay */
+  .bottom-split {
+    display: grid;
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.85fr);
+    gap: 16px;
+  }
+  @media (max-width: 860px) {
+    .bottom-split { grid-template-columns: minmax(0, 1fr); }
   }
   .val-pill {
     display: inline-block;
@@ -285,197 +454,125 @@
   .val-ok { background: var(--ok-bg); color: var(--ok-fg); }
   .val-warn { background: var(--warn-bg); color: var(--warn-fg); }
   .val-bad { background: var(--bad-bg); color: var(--bad-fg); }
-  .glance-table th {
-    width: 195px;
-    background: #f8faff;
-    color: #3c4043;
-    font-weight: 600;
-  }
-  .table-scroll {
-    overflow-x: auto;
-  }
+  .table-scroll { overflow-x: auto; }
   table {
     border-collapse: collapse;
     width: 100%;
-    margin: 4px 0 0;
     font-size: 13px;
   }
   td, th {
     border: 1px solid var(--bd);
-    padding: 7px 11px;
+    padding: 7px 10px;
     text-align: left;
     vertical-align: top;
     font-variant-numeric: tabular-nums;
   }
   th {
-    background: #f8faff;
-    color: #3c4043;
+    background: #f2ede3;
+    color: var(--ink);
     font-weight: 700;
   }
-  tbody tr:nth-child(even) {
-    background: var(--surface);
+  tbody tr:nth-child(even) { background: #faf7f0; }
+  tbody tr:hover { background: #f3eee4; }
+  .scope-box p {
+    margin: 0 0 11px;
+    font-size: 14px;
+    color: #2b3036;
   }
-  tbody tr:hover {
-    background: #f1f6fe;
-  }
-  .fig-inline {
-    margin: 14px 0 4px;
-    background: var(--surface);
+  code {
+    overflow-wrap: anywhere;
+    background: #efeae0;
     border: 1px solid var(--bd);
-    border-radius: 10px;
-    padding: 12px 14px;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-  }
-  .fig-pair {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 12px;
-    margin-top: 14px;
-  }
-  @media (max-width: 780px) {
-    .fig-pair { grid-template-columns: minmax(0, 1fr); }
-  }
-  .fig-pair .fig-inline {
-    margin: 0;
-  }
-  .fig-title-row {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-  }
-  .fig-title-left {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-  .fig-num {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-width: 24px;
-    height: 20px;
-    padding: 0 7px;
-    border-radius: 6px;
-    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    font-size: 11px;
-    font-weight: 700;
-    color: #ffffff;
-    background: var(--blue);
-  }
-  .fig-num.n-red { background: var(--red); }
-  .fig-num.n-orange { background: var(--orange); }
-  .fig-num.n-yellow { background: var(--yellow); color: #202124; }
-  .fig-name {
-    font-size: 13.5px;
-    font-weight: 700;
-    color: var(--fg);
-  }
-  .fig-csv {
-    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    font-size: 11.5px;
-    color: var(--muted);
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-  }
-  .fig-btn {
-    appearance: none;
-    border: 1px solid var(--bd);
-    background: #ffffff;
-    border-radius: 8px;
-    padding: 8px;
-    cursor: zoom-in;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 100%;
-    transition: border-color 150ms ease;
-  }
-  .fig-btn:hover {
-    border-color: var(--blue);
-  }
-  .fig-btn img {
-    max-width: 100%;
-    width: 100%;
-    height: auto;
-    display: block;
+    padding: 1px 5px;
     border-radius: 4px;
-    background: #ffffff;
+    font-family: var(--mono);
+    font-size: 0.88em;
   }
-  figcaption {
-    color: #3c4043;
-    font-size: 12.5px;
+  pre {
+    overflow-x: auto;
+    background: var(--ink);
+    color: #e5ecf6;
+    border-radius: 10px;
+    padding: 11px 13px;
+    margin: 0 0 12px;
+    font-size: 12px;
     line-height: 1.5;
   }
-  .appendix-details {
-    border: 1px solid var(--bd);
-    border-radius: 12px;
-    background: var(--bg);
-    box-shadow: var(--shadow);
-    padding: 14px 20px;
+  pre code {
+    background: none;
+    border: none;
+    padding: 0;
+    color: inherit;
+    overflow-wrap: normal;
   }
-  .appendix-details > summary {
+  .file-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    font-family: var(--mono);
+    font-size: 12px;
+  }
+
+  /* Collapsed Drawers */
+  details.drawer {
+    background: var(--card);
+    border: 1px solid var(--bd);
+    border-radius: 14px;
+    padding: 14px 20px;
+    box-shadow: var(--shadow);
+  }
+  details.drawer > summary {
     cursor: pointer;
-    font-size: 15.5px;
-    font-weight: 700;
-    color: var(--fg);
     list-style: none;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     gap: 8px;
+    font-family: var(--serif);
+    font-size: 17px;
+    font-weight: 700;
+    color: var(--ink);
   }
-  .appendix-details > summary::-webkit-details-marker {
-    display: none;
-  }
-  .appendix-details[open] > summary {
-    margin-bottom: 12px;
+  details.drawer > summary::-webkit-details-marker { display: none; }
+  details.drawer[open] > summary {
+    margin-bottom: 14px;
     padding-bottom: 10px;
     border-bottom: 1px solid var(--bd);
   }
   .claim {
     border: 1px solid var(--bd);
-    border-left: 4px solid var(--blue);
+    border-left: 4px solid var(--cobalt);
     background: #ffffff;
     border-radius: 10px;
     padding: 12px 15px;
   }
-  .claim h3 {
-    margin: 0;
-    font-size: 15px;
-    color: var(--fg);
-  }
+  .claim h3 { margin: 0; font-size: 15px; color: var(--fg); }
   .claim-meta {
     color: var(--muted);
     font-size: 12.5px;
     margin: 5px 0 8px;
-    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-family: var(--mono);
   }
-  .claim p {
-    margin: 6px 0 10px;
-  }
+  .claim p { margin: 6px 0 10px; }
+
+  /* Document Reader inside #report-details */
   .article-head {
-    border-bottom: 1px solid var(--bd);
-    padding-bottom: 10px;
-    margin-bottom: 14px;
-  }
-  .article-title-group {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
+    justify-content: space-between;
     gap: 10px;
+    border-bottom: 1px solid var(--bd);
+    padding-bottom: 10px;
+    margin-bottom: 14px;
   }
   .doc-tabs {
     display: inline-flex;
     flex-wrap: wrap;
     gap: 3px;
     padding: 3px;
-    background: var(--rail);
+    background: #ede8dd;
     border: 1px solid var(--bd);
     border-radius: 999px;
   }
@@ -487,106 +584,54 @@
     font-family: inherit;
     font-size: 12px;
     font-weight: 600;
-    padding: 4px 11px;
+    padding: 4px 12px;
     border-radius: 999px;
     cursor: pointer;
-    transition: background 150ms ease, color 150ms ease, box-shadow 150ms ease;
+    transition: background 140ms ease, color 140ms ease;
   }
-  .doc-tab:hover {
-    background: #ffffff;
-    color: var(--fg);
-  }
-  .doc-tab.active {
-    background: var(--blue);
-    color: #ffffff;
-    box-shadow: 0 1px 3px rgba(26, 115, 232, 0.25);
-  }
+  .doc-tab:hover { background: #ffffff; color: var(--fg); }
+  .doc-tab.active { background: var(--ink); color: #ffffff; }
   .raw-doc-link {
-    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-family: var(--mono);
     font-size: 11.5px;
     font-weight: 600;
     color: var(--muted);
-    background: var(--surface);
+    background: #ffffff;
     border: 1px solid var(--bd);
     border-radius: 999px;
-    padding: 3px 10px;
+    padding: 4px 11px;
     text-decoration: none;
     white-space: nowrap;
   }
-  .raw-doc-link:hover {
-    border-color: var(--blue);
-    color: var(--blue);
-  }
-  .readme-body h1 {
-    margin: 0 0 8px;
-    font-size: 18px;
-    border-bottom: 1px solid var(--bd);
-    padding-bottom: 6px;
-  }
-  .readme-body h2 {
-    margin: 18px 0 7px;
-    font-size: 15.5px;
-    color: var(--fg);
-  }
-  .readme-body h3 {
-    margin: 14px 0 5px;
-    font-size: 14.5px;
-  }
-  .readme-body p, .readme-body ul, .readme-body ol {
-    margin: 6px 0 11px;
-  }
-  .readme-body li {
-    margin: 3px 0;
-  }
+  .raw-doc-link:hover { border-color: var(--cobalt); color: var(--cobalt); }
+  .readme-body { font-size: 14.5px; line-height: 1.65; }
+  .readme-body h1 { margin: 0 0 8px; font-family: var(--serif); font-size: 19px; border-bottom: 1px solid var(--bd); padding-bottom: 6px; }
+  .readme-body h2 { margin: 18px 0 7px; font-family: var(--serif); font-size: 16px; color: var(--ink); }
+  .readme-body h3 { margin: 14px 0 5px; font-size: 14.5px; }
+  .readme-body p, .readme-body ul, .readme-body ol { margin: 6px 0 11px; }
+  .readme-body li { margin: 3px 0; }
+  .readme-body pre { background: #f3efe6; color: var(--fg); border: 1px solid var(--bd); }
   .math-block {
     margin: 10px 0 14px;
     padding: 10px 14px;
-    background: var(--surface);
+    background: #ffffff;
     border: 1px solid var(--bd);
     border-radius: 8px;
-    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-family: var(--mono);
     font-size: 13px;
     overflow-x: auto;
   }
-  .md-hr {
-    border: 0;
-    border-top: 1px solid var(--bd);
-    margin: 16px 0;
-  }
+  .md-hr { border: 0; border-top: 1px solid var(--bd); margin: 16px 0; }
   .md-quote {
     margin: 8px 0 12px;
     padding: 8px 12px;
-    background: #f8faff;
-    border-left: 3px solid var(--blue);
+    background: #ffffff;
+    border-left: 3px solid var(--cobalt);
     border-radius: 0 8px 8px 0;
     color: #3c4043;
   }
-  .md-quote p:last-child {
-    margin-bottom: 0;
-  }
-  code {
-    overflow-wrap: anywhere;
-    background: var(--rail);
-    border: 1px solid var(--bd);
-    padding: 1px 5px;
-    border-radius: 4px;
-    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    font-size: 0.89em;
-  }
-  pre {
-    overflow-x: auto;
-    background: var(--surface);
-    border: 1px solid var(--bd);
-    padding: 10px 12px;
-    border-radius: 8px;
-    margin: 6px 0 12px;
-  }
-  pre code {
-    background: none;
-    border: none;
-    padding: 0;
-    overflow-wrap: normal;
-  }
+  .md-quote p:last-child { margin-bottom: 0; }
+
   dialog.lightbox {
     border: 1px solid var(--bd);
     border-radius: 12px;
@@ -594,11 +639,9 @@
     max-width: min(94%, 1080px);
     max-height: 760px;
     background: #ffffff;
-    box-shadow: 0 20px 48px rgba(15, 23, 42, 0.24);
+    box-shadow: 0 20px 48px rgba(15, 23, 42, 0.28);
   }
-  dialog.lightbox::backdrop {
-    background: rgba(15, 23, 42, 0.52);
-  }
+  dialog.lightbox::backdrop { background: rgba(19, 28, 46, 0.58); }
   .lb-head {
     display: flex;
     align-items: center;
@@ -606,15 +649,11 @@
     gap: 10px;
     margin-bottom: 8px;
   }
-  .lb-title {
-    font-size: 13.5px;
-    font-weight: 700;
-    color: var(--fg);
-  }
+  .lb-title { font-size: 13.5px; font-weight: 700; color: var(--fg); }
   .lb-close {
     appearance: none;
     border: 1px solid var(--bd);
-    background: var(--rail);
+    background: #f1ede4;
     color: var(--fg);
     border-radius: 999px;
     padding: 4px 12px;
@@ -622,10 +661,7 @@
     font-weight: 600;
     cursor: pointer;
   }
-  .lb-close:hover {
-    border-color: var(--blue);
-    color: var(--blue);
-  }
+  .lb-close:hover { border-color: var(--cobalt); color: var(--cobalt); }
   .lb-img {
     display: block;
     max-width: 100%;
@@ -639,298 +675,256 @@
 </style>
 </head>
 <body>
-<div class="g-bar" aria-hidden="true"></div>
+<div class="accent-bar" aria-hidden="true"></div>
 <main class="page">
   <header class="hero">
-    <div class="hero-top">
+    <div class="hero-copy">
       <div class="pill-row">
-        <span class="pill pill-blue">NeurIPS 2026 Reproduction</span>
+        <span class="pill">NeurIPS 2026 Audit</span>
         <span class="pill pill-mono">arXiv:2605.15959</span>
-        <span class="pill pill-orange">Table 2 · Appendix H.3.3</span>
+        <span class="pill pill-status">INCONCLUSIVE · 24 + 18 Fits</span>
       </div>
-      <span class="pill pill-status">INCONCLUSIVE · 24 Primary + 18 Ablations</span>
+      <h1>Does NTK rollback or a 20x step budget drive PINN-GAN gains?</h1>
+      <p class="hero-sub">We ran 24 Table 2 fits and 18 causal ablations on Laplace and Klein-Gordon to test what changes when each network gets the same step budget across settings.</p>
+      <nav class="nav-bar" aria-label="Evidence links">
+        <a class="btn-primary" href="https://huggingface.co/spaces/tjunjie1408/neurips26-explainer-2605.15959" target="_blank" rel="noopener">Interactive Explainer ↗</a>
+        <a class="nav-chip" href="https://huggingface.co/datasets/tjunjie1408/neurips26-repro-2605.15959-pinn-gan" target="_blank" rel="noopener">Dataset ↗</a>
+        <a class="nav-chip" href="https://arxiv.org/abs/2605.15959v2" target="_blank" rel="noopener">arXiv ↗</a>
+        <a class="nav-chip" href="https://github.com/realcrane/PINN-GAN/tree/081527f087b8228c4d2ebc8d17f5775f5f9911c6" target="_blank" rel="noopener">Code ↗</a>
+        <a class="nav-chip" href="#report-details" data-open="report-details">Full report ↓</a>
+        <a class="nav-chip" href="#manifest-details" data-open="manifest-details">Raw manifest ↓</a>
+      </nav>
     </div>
-    <h1>Does NTK rollback or a 20× larger step budget drive PINN-GAN gains on Laplace and Klein-Gordon?</h1>
-    <p class="hero-sub">We reproduced the Table 2 comparison on two equations and added matched-budget controls. Extra optimizer steps account for much of the improvement, while Klein-Gordon GAN still benefits substantially from rollback.</p>
-    <nav class="nav-bar" aria-label="Evidence links">
-      <a class="btn-primary" href="https://huggingface.co/spaces/tjunjie1408/neurips26-explainer-2605.15959" target="_blank" rel="noopener">Interactive Explainer ↗</a>
-      <a class="nav-chip" href="https://huggingface.co/datasets/tjunjie1408/neurips26-repro-2605.15959-pinn-gan" target="_blank" rel="noopener">Open Artifact Dataset ↗</a>
-      <a class="nav-chip" href="https://arxiv.org/abs/2605.15959v2" target="_blank" rel="noopener">arXiv paper ↗</a>
-      <a class="nav-chip" href="https://github.com/realcrane/PINN-GAN/tree/081527f087b8228c4d2ebc8d17f5775f5f9911c6" target="_blank" rel="noopener">Upstream code ↗</a>
-      <a class="nav-chip" href="#article-card">Full reports ↓</a>
-      <a class="nav-chip" href="#manifest-details">Raw manifest ↓</a>
-      <a class="nav-chip" href="submission.yaml">submission.yaml</a>
-      <a class="nav-chip" href="claims/pinn_gan_table2/results.json">results.json</a>
-    </nav>
+    <figure class="hero-plate">
+      <div class="plate-head">
+        <span class="plate-tag">Fig. 1 · Matched-budget ablations</span>
+        <span class="plate-csv"><a href="figures/pinn_gan_causal_ablation_summary.csv">Summary CSV</a></span>
+      </div>
+      <button class="fig-btn" type="button" data-zoom="figures/pinn_gan_causal_ablation.png" data-caption="Figure 1. Validation MSE and training trajectories for primary, matched-budget, and strict-rule fits.">
+        <img src="figures/pinn_gan_causal_ablation.png" alt="Validation MSE across four training settings, with matched-budget and strict rollback trajectories">
+      </button>
+      <figcaption class="plate-cap">Matched 20:20 no-rollback vs upstream &gt;1 and strict &gt;=0 rules</figcaption>
+    </figure>
   </header>
 
-  <section class="kpi-strip" aria-label="Key reproduced metrics">
-    <div class="kpi-card">
-      <div class="kpi-label">Matched-budget LSGAN</div>
-      <div class="kpi-value">8.43× / 3.12×</div>
-      <div class="kpi-sub">Lower solution MSE without rollback on Laplace / Klein-Gordon</div>
+  <section class="stat-strip" aria-label="Key reproduced metrics">
+    <div class="stat-card">
+      <div class="stat-kicker">Matched-budget LSGAN</div>
+      <div class="stat-val">8.43x / 3.12x</div>
+      <div class="stat-sub">20:20 no-RB beats RB (lap1 / kle LSGAN)</div>
     </div>
-    <div class="kpi-card k-red">
-      <div class="kpi-label">Klein-Gordon LSGAN, seed 2</div>
-      <div class="kpi-value">2.50× higher</div>
-      <div class="kpi-sub">Solution MSE with rollback in the Table 2 comparison</div>
+    <div class="stat-card s-red">
+      <div class="stat-kicker">Table 2 replay</div>
+      <div class="stat-val">2.50x worse</div>
+      <div class="stat-sub">kle/LSGAN seed-2 with rollback</div>
     </div>
-    <div class="kpi-card k-orange">
-      <div class="kpi-label">Strict generator rollback</div>
-      <div class="kpi-value">78.73% to 99.93%</div>
-      <div class="kpi-sub">Epochs with step 0 selected across six strict-rule fits</div>
+    <div class="stat-card s-ochre">
+      <div class="stat-kicker">Six strict-rule fits</div>
+      <div class="stat-val">78.7%-99.9%</div>
+      <div class="stat-sub">Generator freeze under strict &gt;=0</div>
     </div>
-    <div class="kpi-card k-yellow">
-      <div class="kpi-label">Klein-Gordon GAN, matched budget</div>
-      <div class="kpi-value">1,270× lower</div>
-      <div class="kpi-sub">Geometric mean solution MSE with rollback</div>
-    </div>
-  </section>
-
-  <section class="card article-sec article-prose" aria-labelledby="glance-heading">
-    <div class="section-head">
-      <h2 id="glance-heading">At a glance</h2>
-      <span class="hint">Table 2, page 9, and matched-budget controls</span>
-    </div>
-    <div class="table-scroll">
-      <table class="glance-table">
-        <tbody>
-          <tr>
-            <th scope="row">Claim tested</th>
-            <td>Whether neural tangent kernel (NTK) guided discriminator rollback and residual-energy generator rollback reduce validation solution MSE for GAN and least-squares GAN (LSGAN) PINNs.</td>
-          </tr>
-          <tr>
-            <th scope="row">Verdict</th>
-            <td><span class="val-pill val-warn">Inconclusive</span> The primary gains combine rollback and a larger update budget. Klein-Gordon LSGAN worsens on one seed, and three of the five PDEs remain unrun.</td>
-          </tr>
-          <tr>
-            <th scope="row">What we ran</th>
-            <td>24 primary fits and 18 extra fits on seeds 0, 1, and 2. Laplace (<code>lap1</code>) used 3,000 epochs and Klein-Gordon (<code>kle</code>) used 4,000.</td>
-          </tr>
-          <tr>
-            <th scope="row">Matched-budget result</th>
-            <td>At 20 generator and 20 discriminator steps per epoch, both LSGAN cases favor the control without rollback. Rollback lowers GAN error by 2.41× on Laplace and 1,270× on Klein-Gordon.</td>
-          </tr>
-          <tr>
-            <th scope="row">Compute and cost</th>
-            <td>82.306780 timed NVIDIA T4 GPU-hours across 42 fits. Total recorded Modal billing was $60.2656 across six apps, including the pilot and benchmark. <a href="claims/pinn_gan_table2/logs/billing_summary.json">Itemized billing</a></td>
-          </tr>
-          <tr>
-            <th scope="row">Offline self-check</th>
-            <td><code>bash claims/pinn_gan_table2/run.sh --mode self_check</code></td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
-
-    <h3>In short</h3>
-    <p>In adversarial PINN training, the discriminator weights the PDE residuals that guide the generator. The proposed rollback uses an NTK score to select discriminator weights and sampled residual energy to select generator weights.</p>
-    <p>All four seed-0 baselines without rollback match Table 2 to its reported precision. With the paper's unequal step budgets, three cases improve on every seed. Klein-Gordon LSGAN has overlapping error ranges and is 2.50× worse with rollback on seed 2.</p>
-    <p>The 18 additional fits comprise 12 matched-budget controls and six strict generator rollback tests. Extra steps account for most of the Laplace GAN gain. Klein-Gordon GAN retains a large rollback gain, while strict rollback stalls both cases tested.</p>
-  </section>
-
-  <section class="card article-sec" aria-labelledby="findings-heading">
-    <div class="section-head">
-      <h2 id="findings-heading">Findings in plain words</h2>
-      <span class="hint">Validation solution MSE, lower is better. Ratios divide error without rollback by error with rollback.</span>
-    </div>
-    <div class="table-scroll">
-      <table>
-        <thead>
-          <tr>
-            <th scope="col">Equation and method</th>
-            <th scope="col">Table 2, seed 0<br>Without → with rollback</th>
-            <th scope="col">Primary fits, geometric mean<br>Without → with rollback</th>
-            <th scope="col">What the comparisons showed</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <th scope="row">Laplace LSGAN</th>
-            <td>5.86 × 10⁻¹⁰ → 3.49 × 10⁻¹²</td>
-            <td>1.234 × 10⁻⁸ → 4.318 × 10⁻¹²</td>
-            <td>The primary error ratio ranges from 124.5× to 16,839×. At 20:20, the control without rollback has 8.43× lower geometric mean error.</td>
-          </tr>
-          <tr>
-            <th scope="row">Laplace GAN</th>
-            <td>8.12 × 10⁻⁶ → 2.39 × 10⁻¹¹</td>
-            <td>7.190 × 10⁻⁵ → 1.005 × 10⁻¹¹</td>
-            <td>The primary ratio ranges from 5.47 × 10⁵ to 1.85 × 10⁸. Extra steps alone give a 2.97-million-fold reduction. Rollback adds 2.41× at 20:20.</td>
-          </tr>
-          <tr>
-            <th scope="row">Klein-Gordon LSGAN</th>
-            <td>3.91 × 10⁻³ → 5.45 × 10⁻⁵</td>
-            <td>5.276 × 10⁻³ → 1.177 × 10⁻³</td>
-            <td><span class="val-pill val-bad">2 of 3 seeds improved</span> The primary ratio spans 0.40× to 22.59×. At 20:20, the control without rollback has 3.12× lower geometric mean error.</td>
-          </tr>
-          <tr>
-            <th scope="row">Klein-Gordon GAN</th>
-            <td>1.65 × 10⁻² → 4.75 × 10⁻¹⁰</td>
-            <td>1.548 × 10⁻² → 9.570 × 10⁻¹⁰</td>
-            <td>The primary ratio ranges from 6.21 × 10⁶ to 7.68 × 10⁷. At 20:20, rollback lowers geometric mean error by 1,270× and recovers the poor seed-1 fit.</td>
-          </tr>
-        </tbody>
-      </table>
+    <div class="stat-card s-sage">
+      <div class="stat-kicker">Klein-Gordon GAN</div>
+      <div class="stat-val">1,270x</div>
+      <div class="stat-sub">Matched-budget rollback gain</div>
     </div>
   </section>
 
-  <section class="card article-sec article-prose" aria-labelledby="sec-primary-heading">
-    <h2 id="sec-primary-heading">What the Table 2 comparison reproduces</h2>
-    <p>With the released settings, three of four cases yield lower validation solution MSE with rollback on all three seeds, with non-overlapping ranges. Those fits use 20 generator and 20 discriminator updates per epoch. The released control uses one update per network.</p>
-    <p>Klein-Gordon LSGAN has the weakest agreement with Table 2. On seed 2, rollback raises validation solution MSE from 1.564 × 10⁻³ to 3.917 × 10⁻³. Validation PDE residual MSE rises from 0.025078 to 1.781280.</p>
-    <p>A separate 65 × 65 interior grid gives a solution MSE of 4.044 × 10⁻³ for that rollback fit. Its agreement with the 33 × 33 validation grid supports the observed degradation.</p>
-
-    <figure class="fig-inline">
-      <div class="fig-title-row">
-        <span class="fig-name">Primary solution and residual errors</span>
-        <div class="fig-csv">
-          <a href="figures/pinn_gan_table2_summary.csv">Table 2 CSV</a>
-          <a href="figures/pinn_gan_table2_per_fit.csv">Per-fit CSV</a>
+  <section class="card" aria-labelledby="bars-heading">
+    <div class="sec-head">
+      <h2 id="bars-heading">Measured ratios at a glance</h2>
+      <span class="hint">Validation across seeds 0, 1, and 2</span>
+    </div>
+    <div class="bar-grid">
+      <div>
+        <h3 class="bar-group-title">Generator rollback misses and freezes</h3>
+        <div class="bar-row">
+          <div class="bar-meta"><span class="bar-name">kle/LSGAN missed under &gt;1</span><span class="bar-num">57.5%</span></div>
+          <div class="track"><div class="fill f-red" style="width: 57.54%"></div></div>
+        </div>
+        <div class="bar-row">
+          <div class="bar-meta"><span class="bar-name">lap1/GAN missed under &gt;1</span><span class="bar-num">11.4%</span></div>
+          <div class="track"><div class="fill f-red" style="width: 11.36%"></div></div>
+        </div>
+        <div class="bar-row">
+          <div class="bar-meta"><span class="bar-name">lap1/GAN frozen under &gt;=0</span><span class="bar-num">92.0%</span></div>
+          <div class="track"><div class="fill f-ochre" style="width: 91.98%"></div></div>
+        </div>
+        <div class="bar-row">
+          <div class="bar-meta"><span class="bar-name">kle/LSGAN frozen under &gt;=0</span><span class="bar-num">98.8%</span></div>
+          <div class="track"><div class="fill f-ochre" style="width: 98.83%"></div></div>
         </div>
       </div>
-      <button class="fig-btn" type="button" data-zoom="figures/pinn_gan_table2_mse_comparison.png" data-caption="Figure 1. Table 2 solution and PDE residual MSE across 24 primary fits.">
-        <img src="figures/pinn_gan_table2_mse_comparison.png" alt="Validation solution and PDE residual MSE by equation, method, and rollback setting" loading="lazy">
-      </button>
-      <figcaption><strong>Figure 1.</strong> Solution MSE measures error against the exact solution. PDE residual MSE measures how closely the prediction satisfies the equation. The primary comparison changes both the rollback rule and update count.</figcaption>
-    </figure>
-  </section>
-
-  <section class="card article-sec article-prose" aria-labelledby="sec-diagnostics-heading">
-    <h2 id="sec-diagnostics-heading">When the generator skips restoration</h2>
-    <p>The released trainer restores generator weights only when <code>best_G_step &gt; 1</code>. If step 0 or 1 has the lowest sampled residual energy, the trainer keeps the weights from step 20.</p>
-    <p>Restoration misses average 57.5% of epochs for Klein-Gordon LSGAN (54.7% to 59.7% across seeds). The means are 10.6% for Laplace LSGAN, 11.4% for Laplace GAN, and 24.1% for Klein-Gordon GAN.</p>
-    <p>The corresponding seed ranges are 8.0% to 14.7%, 10.5% to 12.2%, and 21.4% to 28.4%. In Klein-Gordon LSGAN, the NTK score indicates first-order residual energy ascent in 51.88% to 61.03% of epochs.</p>
-
-    <figure class="fig-inline">
-      <div class="fig-title-row">
-        <span class="fig-name">Rollback misses and training trajectories</span>
-        <div class="fig-csv">
-          <a href="figures/pinn_gan_table2_per_fit.csv">Per-fit CSV</a>
-          <a href="figures/pinn_gan_training_trajectories.csv">Trajectories CSV</a>
+      <div>
+        <h3 class="bar-group-title">Lower geometric mean MSE at 20:20 (log scale)</h3>
+        <div class="bar-row">
+          <div class="bar-meta"><span class="bar-name">lap1/LSGAN · No rollback</span><span class="bar-num">8.43x</span></div>
+          <div class="track"><div class="fill f-sage" style="width: 29.83%"></div></div>
+        </div>
+        <div class="bar-row">
+          <div class="bar-meta"><span class="bar-name">lap1/GAN · Rollback</span><span class="bar-num">2.41x</span></div>
+          <div class="track"><div class="fill" style="width: 12.32%"></div></div>
+        </div>
+        <div class="bar-row">
+          <div class="bar-meta"><span class="bar-name">kle/LSGAN · No rollback</span><span class="bar-num">3.12x</span></div>
+          <div class="track"><div class="fill f-sage" style="width: 15.91%"></div></div>
+        </div>
+        <div class="bar-row">
+          <div class="bar-meta"><span class="bar-name">kle/GAN · Rollback</span><span class="bar-num">1,270x</span></div>
+          <div class="track"><div class="fill" style="width: 100%"></div></div>
         </div>
       </div>
-      <button class="fig-btn" type="button" data-zoom="figures/pinn_gan_rollback_diagnostics.png" data-caption="Figure 2. Training trajectories, missed generator restorations, and NTK ascent rates.">
-        <img src="figures/pinn_gan_rollback_diagnostics.png" alt="Training curves for Laplace GAN and Klein-Gordon LSGAN, with rollback miss and NTK ascent rates" loading="lazy">
-      </button>
-      <figcaption><strong>Figure 2.</strong> The miss rate counts epochs in rollback-enabled fits where the best generator step is 0 or 1. The training curves trace the seed-2 Klein-Gordon LSGAN failure.</figcaption>
-    </figure>
-  </section>
-
-  <section class="card article-sec article-prose" aria-labelledby="sec-ablation-heading">
-    <h2 id="sec-ablation-heading">What changes when the step budget is matched?</h2>
-    <p>Running 20 steps per network without rollback beats the released rollback setting on Laplace LSGAN in all three seeds. For Klein-Gordon LSGAN, it lowers geometric mean solution MSE by 3.12× and brings seed-2 residual MSE from 1.781 to 1.00 × 10⁻³.</p>
-    <p>Klein-Gordon GAN retains the largest rollback gain at the matched budget. Its seed-1 solution error falls from 1.65 × 10⁻² to 1.68 × 10⁻⁹ with rollback, and its geometric mean falls by 1,270× across the three seeds.</p>
-
-    <div class="table-scroll">
-      <table>
-        <caption>Geometric mean validation solution MSE over seeds 0, 1, and 2</caption>
-        <thead>
-          <tr>
-            <th scope="col">Equation and method</th>
-            <th scope="col">1:1 without rollback</th>
-            <th scope="col">20:20 without rollback</th>
-            <th scope="col">20:20 with released rollback</th>
-            <th scope="col">20:20 with strict generator rollback</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <th scope="row">Laplace LSGAN</th>
-            <td>1.234 × 10⁻⁸</td>
-            <td>5.122 × 10⁻¹³</td>
-            <td>4.318 × 10⁻¹²</td>
-            <td>Not run</td>
-          </tr>
-          <tr>
-            <th scope="row">Laplace GAN</th>
-            <td>7.190 × 10⁻⁵</td>
-            <td>2.424 × 10⁻¹¹</td>
-            <td>1.005 × 10⁻¹¹</td>
-            <td>8.326 × 10⁻⁷</td>
-          </tr>
-          <tr>
-            <th scope="row">Klein-Gordon LSGAN</th>
-            <td>5.276 × 10⁻³</td>
-            <td>3.775 × 10⁻⁴</td>
-            <td>1.177 × 10⁻³</td>
-            <td>1.817 × 10⁻²</td>
-          </tr>
-          <tr>
-            <th scope="row">Klein-Gordon GAN</th>
-            <td>1.548 × 10⁻²</td>
-            <td>1.215 × 10⁻⁶</td>
-            <td>9.570 × 10⁻¹⁰</td>
-            <td>Not run</td>
-          </tr>
-        </tbody>
-      </table>
     </div>
+  </section>
 
-    <h3>Strict restoration stalls training</h3>
-    <p>The strict rule restores the lowest-energy weights whenever <code>best_G_step ≥ 0</code>, including the pre-update weights at step 0. It leaves Adam's moments in place.</p>
-    <p>Step 0 wins in 78.73% to 99.00% of Laplace GAN epochs (92.0% mean) and 96.85% to 99.93% of Klein-Gordon LSGAN epochs (98.8% mean). The released rule leaves room for non-monotone updates in those epochs.</p>
-
-    <figure class="fig-inline">
-      <div class="fig-title-row">
-        <span class="fig-name">Matched-budget and strict-rule results</span>
-        <div class="fig-csv">
-          <a href="figures/pinn_gan_causal_ablation_summary.csv">Ablation CSV</a>
-          <a href="figures/pinn_gan_causal_ablation_per_fit.csv">Per-fit CSV</a>
-          <a href="figures/pinn_gan_causal_ablation_trajectories.csv">Trajectories CSV</a>
+  <div class="spread-stack">
+    <section class="spread" aria-labelledby="sp1-heading">
+      <div class="spread-media">
+        <div class="plate-head">
+          <span class="plate-tag">Fig. 2 · Solution and residual MSE</span>
+          <span class="plate-csv">
+            <a href="figures/pinn_gan_table2_summary.csv">Table 2 CSV</a>
+            <a href="figures/pinn_gan_table2_per_fit.csv">Per-fit CSV</a>
+          </span>
+        </div>
+        <button class="fig-btn" type="button" data-zoom="figures/pinn_gan_table2_mse_comparison.png" data-caption="Figure 2. Table 2 solution and PDE residual MSE across 24 primary fits.">
+          <img src="figures/pinn_gan_table2_mse_comparison.png" alt="Validation solution and PDE residual MSE by equation, method, and rollback setting" loading="lazy">
+        </button>
+      </div>
+      <div class="spread-copy">
+        <span class="spread-eyebrow">01 · Table 2 replay</span>
+        <h2 id="sp1-heading">Three arms improve at unequal budgets</h2>
+        <p>Across 24 T4 fits (lap1: 3,000 epochs, kle: 4,000), three arms improve by 2-8 orders with rollback. The kle/LSGAN error ranges overlap, and rollback raises seed-2 solution MSE 2.50x (3.92e-3 vs 1.56e-3).</p>
+        <div class="mini-pills">
+          <span class="mini-pill">Seeds 0, 1, 2</span>
+          <span class="mini-pill">1:1 vs 20:20 steps</span>
         </div>
       </div>
-      <button class="fig-btn" type="button" data-zoom="figures/pinn_gan_causal_ablation.png" data-caption="Figure 3. Primary, matched 20:20, and strict generator rollback results across 42 fits.">
-        <img src="figures/pinn_gan_causal_ablation.png" alt="Validation MSE across four training settings, with matched-budget and strict rollback trajectories" loading="lazy">
-      </button>
-      <figcaption><strong>Figure 3.</strong> The comparison combines 24 primary fits, 12 matched-budget controls, and six strict-rule runs. The strict-rule trajectories cover Laplace GAN and Klein-Gordon LSGAN.</figcaption>
-    </figure>
+    </section>
 
-    <h3>How the paper's matched-budget comparison relates</h3>
-    <p>At 20:20, the paper's bundled Klein-Gordon GAN curves end at 2.07 × 10⁻⁸ without rollback and 4.75 × 10⁻¹⁰ with rollback. That ordering agrees with our results. <a href="https://arxiv.org/html/2605.15959v2#A8.SS3.SSS3" target="_blank" rel="noopener">Appendix H.3.3, Figures 10 and 11</a></p>
-    <p>The other appendix case is Laplace LSGAN with the different boundary conditions of <code>lap2</code>. Its bundled MSE falls from 3.96 × 10⁻⁵ to 1.93 × 10⁻¹² with rollback. The appendix leaves <code>lap1</code> and Klein-Gordon LSGAN untested.</p>
-  </section>
+    <section class="spread spread-rev" aria-labelledby="sp2-heading">
+      <div class="spread-copy">
+        <span class="spread-eyebrow c-blue">02 · The &gt;1 rule bug</span>
+        <h2 id="sp2-heading">Strict rollback often restores step 0</h2>
+        <p>When step 0 or 1 wins, <code>best_G_step &gt; 1</code> skips restoration in 54.7%-59.7% of kle/LSGAN epochs. Strict <code>&gt;= 0</code> freezes updates at step 0 in 78.7%-99.9% of epochs across six fits.</p>
+        <div class="mini-pills">
+          <span class="mini-pill">Step 20 retained on misses</span>
+          <a class="mini-pill" href="https://arxiv.org/html/2605.15959v2#A8.SS3.SSS3" target="_blank" rel="noopener">Appendix H.3.3 · kle/GAN, lap2/LSGAN</a>
+        </div>
+      </div>
+      <div class="spread-media">
+        <div class="plate-head">
+          <span class="plate-tag">Fig. 3 · Rollback diagnostics</span>
+          <span class="plate-csv"><a href="figures/pinn_gan_training_trajectories.csv">Trajectories CSV</a></span>
+        </div>
+        <button class="fig-btn" type="button" data-zoom="figures/pinn_gan_rollback_diagnostics.png" data-caption="Figure 3. Training trajectories, missed generator restorations, and NTK ascent rates.">
+          <img src="figures/pinn_gan_rollback_diagnostics.png" alt="Training curves for Laplace GAN and Klein-Gordon LSGAN, with rollback miss and NTK ascent rates" loading="lazy">
+        </button>
+      </div>
+    </section>
+  </div>
 
-  <section class="card article-sec article-prose" aria-labelledby="sec-limits-heading">
-    <h2 id="sec-limits-heading">Limits, scope, and offline reproduction</h2>
-    <p>This reduced-scale audit covers two of the five Table 2 equations. The Poisson (<code>pos</code>), viscous Burgers (<code>burv</code>), and reaction-diffusion (<code>rea</code>) training sweeps remain unrun. The matched-budget comparison tests the combined discriminator and generator rollback, so their individual contributions remain unresolved.</p>
-    <p>At setup, <code>data/fetch.sh</code> fetches the pinned upstream revision into gitignored <code>data/upstream/PINN-GAN</code>. The upstream revision has no license file, so this repository contains only original audit code and saved reproduction artifacts.</p>
-    <h3>Setup with network access</h3>
-    <pre><code class="language-bash">python -m pip install --extra-index-url https://download.pytorch.org/whl/cpu 'torch==2.1.2+cpu'
-python -m pip install -r env/requirements.txt
-bash data/fetch.sh</code></pre>
-    <h3>Verify and replot offline</h3>
-    <pre><code class="language-bash">python -m pytest -v tests
-bash claims/pinn_gan_table2/run.sh --mode self_check
+  <div class="bottom-split">
+    <section class="card" aria-labelledby="score-heading">
+      <div class="sec-head">
+        <h2 id="score-heading">Verdict scorecard</h2>
+        <span class="hint">Solution MSE</span>
+      </div>
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Arm</th>
+              <th scope="col">Table 2 replay</th>
+              <th scope="col">Matched 20:20</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row">lap1 / LSGAN</th>
+              <td>3/3 seeds improve</td>
+              <td><span class="val-pill val-ok">No rollback wins</span></td>
+            </tr>
+            <tr>
+              <th scope="row">lap1 / GAN</th>
+              <td>3/3 seeds improve</td>
+              <td><span class="val-pill val-warn">Steps explain most</span></td>
+            </tr>
+            <tr>
+              <th scope="row">kle / LSGAN</th>
+              <td><span class="val-pill val-bad">Seed 2 worsens</span></td>
+              <td><span class="val-pill val-ok">No rollback wins</span></td>
+            </tr>
+            <tr>
+              <th scope="row">kle / GAN</th>
+              <td>3/3 seeds improve</td>
+              <td><span class="val-pill val-ok">Rollback stabilizes</span></td>
+            </tr>
+            <tr>
+              <th scope="row">Unrun PDEs</th>
+              <td colspan="2"><code>pos</code>, <code>burv</code>, <code>rea</code></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
 
-out_dir=outputs/replotted-figures
-mkdir -p "$out_dir"
-cp figures/*.csv "$out_dir/"
-python plot_pinn_gan_table2.py --figures-dir "$out_dir"</code></pre>
-    <p>The <a href="PAPER_REPORT.md" data-doc="PAPER_REPORT.md">paper report</a> contains the per-seed results and hardware checks. The <a href="NOTES.md" data-doc="NOTES.md">audit notes</a> map the formulas to the pinned implementation. The <a href="README.md" data-doc="README.md">repository README</a> lists the setup commands and artifacts.</p>
-  </section>
+    <section class="card scope-box" aria-labelledby="scope-heading">
+      <div class="sec-head">
+        <h2 id="scope-heading">Scope &amp; offline replay</h2>
+        <span class="hint">Reduced scale · 2 of 5 PDEs</span>
+      </div>
+      <p>The 42 fits used 82.306780 T4 GPU-hours. Total Modal billing was $60.2656, including the pilot and benchmark. The pinned upstream revision has no license file. Setup fetches it into ignored <code>data/upstream/PINN-GAN</code>.</p>
+      <pre><code class="language-bash" style="white-space: pre-wrap; overflow-wrap: anywhere"># Setup with network access
+python -m pip install \
+  --extra-index-url \
+  https://download.pytorch.org/whl/cpu \
+  'torch==2.1.2+cpu'
+python -m pip install \
+  -r env/requirements.txt
+bash data/fetch.sh
 
-  <details id="manifest-details" class="appendix-details">
+# Check offline
+python -m pytest -q tests
+bash claims/pinn_gan_table2/run.sh \
+  --mode self_check</code></pre>
+      <div class="file-links">
+        <a href="submission.yaml">submission.yaml</a>
+        <a href="claims/pinn_gan_table2/results.json">results.json</a>
+        <a href="claims/pinn_gan_table2/logs/billing_summary.json">billing_summary.json</a>
+      </div>
+    </section>
+  </div>
+
+  <details id="manifest-details" class="drawer">
     <summary>
-      <span>Appendix A. Claim manifest and measured quantities</span>
-      <span class="hint">Loaded from submission.yaml and results.json</span>
+      <span>Claim manifest &amp; raw results.json</span>
+      <span class="hint">Click to expand live YAML and JSON evidence</span>
     </summary>
     <div id="claims" aria-live="polite">Loading claim evidence…</div>
+    <div class="file-links">
+      <a href="figures/pinn_gan_causal_ablation_per_fit.csv">Ablation fits CSV</a>
+      <a href="figures/pinn_gan_causal_ablation_trajectories.csv">Ablation trajectories CSV</a>
+    </div>
   </details>
 
-  <section class="card" id="article-card" aria-labelledby="logbook-heading">
-    <div class="section-head article-head">
-      <div class="article-title-group">
-        <h2 id="logbook-heading">Appendix B. Full reports and audit notes</h2>
+  <details id="report-details" class="drawer">
+    <summary>
+      <span>Full reports &amp; audit notes (PAPER_REPORT.md · NOTES.md · README.md)</span>
+      <span class="hint">Click to expand the technical report and notes</span>
+    </summary>
+    <section id="article-card" aria-label="Full document reader">
+      <div class="article-head">
         <div class="doc-tabs" role="tablist" aria-label="Reproduction documents">
           <button class="doc-tab active" type="button" role="tab" aria-selected="true" data-doc-tab="PAPER_REPORT.md">Paper report</button>
           <button class="doc-tab" type="button" role="tab" aria-selected="false" data-doc-tab="NOTES.md">Audit notes</button>
           <button class="doc-tab" type="button" role="tab" aria-selected="false" data-doc-tab="README.md">Repository README</button>
         </div>
+        <a class="raw-doc-link" id="raw-doc-link" href="PAPER_REPORT.md" target="_blank" rel="noopener">Raw PAPER_REPORT.md ↗</a>
       </div>
-      <a class="raw-doc-link" id="raw-doc-link" href="PAPER_REPORT.md" target="_blank" rel="noopener">Raw PAPER_REPORT.md ↗</a>
-    </div>
-    <div id="readme" class="readme-body">Loading report…</div>
-  </section>
+      <div id="readme" class="readme-body">Loading report…</div>
+    </section>
+  </details>
 </main>
 <script>
 const LIST_ITEM = /^(\s*)([-*+]|\d+[.)])\s+(.*)$/;
@@ -1367,7 +1361,7 @@ window.addEventListener("DOMContentLoaded", async () => {
   setupLightbox();
   const intro = document.getElementById("readme");
   const rawLink = document.getElementById("raw-doc-link");
-  const docCard = document.getElementById("article-card");
+  const reportDetails = document.getElementById("report-details");
   const manifest = document.getElementById("manifest-details");
   const docCache = new Map();
   let latestDocRequest = 0;
@@ -1402,19 +1396,22 @@ window.addEventListener("DOMContentLoaded", async () => {
       if (location.hash !== nextHash) history.replaceState(null, "", nextHash);
     }
     if (scroll) {
+      reportDetails.open = true;
       const secEl = anchor ? document.getElementById(anchor) : null;
-      (secEl || docCard)?.scrollIntoView({ behavior: "smooth", block: "start" });
+      (secEl || reportDetails).scrollIntoView({ behavior: "smooth", block: "start" });
     }
   }
 
   for (const btn of document.querySelectorAll("[data-doc-tab]")) {
     btn.addEventListener("click", () => showDoc(btn.getAttribute("data-doc-tab"), { scroll: false }));
   }
-  for (const chip of document.querySelectorAll("[data-doc]")) {
-    chip.addEventListener("click", ev => {
-      if (ev.button !== 0 || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;
+  for (const opener of document.querySelectorAll("[data-open]")) {
+    opener.addEventListener("click", ev => {
+      const targetEl = document.getElementById(opener.getAttribute("data-open"));
+      if (!targetEl) return;
       ev.preventDefault();
-      showDoc(chip.getAttribute("data-doc"), { scroll: true });
+      targetEl.open = true;
+      targetEl.scrollIntoView({ behavior: "smooth", block: "start" });
     });
   }
   intro.addEventListener("click", ev => {
@@ -1428,14 +1425,15 @@ window.addEventListener("DOMContentLoaded", async () => {
       showDoc(m[1], { anchor: m[2] || "", scroll: true });
     }
   });
-  document.querySelector('a[href="#manifest-details"]').addEventListener("click", () => { manifest.open = true; });
   window.addEventListener("hashchange", () => {
     if (location.hash === "#manifest-details") manifest.open = true;
+    if (location.hash === "#report-details" || location.hash === "#article-card") reportDetails.open = true;
     const m = location.hash.match(DOC_HASH);
     if (m) showDoc(m[1], { anchor: m[2] || "", scroll: true, pushHash: false });
   });
 
   if (location.hash === "#manifest-details") manifest.open = true;
+  if (location.hash === "#report-details" || location.hash === "#article-card") reportDetails.open = true;
   const initMatch = location.hash.match(DOC_HASH);
   void showDoc(initMatch ? initMatch[1] : "PAPER_REPORT.md", {
     anchor: initMatch?.[2] || "",
